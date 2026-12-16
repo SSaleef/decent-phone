@@ -19,6 +19,25 @@ public class BlockingTest {
         assertNull(Words.find(null));
     }
 
+    @Test public void manyLanguages() {
+        for (String bad : new String[]{"Nangi larki ki video", "gandi videos dekho", "ننگی تصویر", "ننگي تصوير",
+                "सेक्सी वीडियो", "लड़कियों से बात करो", "अश्लील", "s3x chat", "P0RN", "p*rn", "seeeexy", "s.e.x", "n u d e"}) {
+            assertNotNull(bad, Words.find(bad));
+        }
+        for (String ok : new String[]{"Nanga Parbat trek", "ننگا پربت کی چوٹی", "नंगा पर्वत", "U S A", "2024 cricket",
+                "Win 100 rupees!!!", "opposite sex", "5 star hotel", "***", "mehndi design", "bachon ki kahani",
+                "बच्चों की कहानी", "بچوں کی کہانی", "Sussex", "kangaroo"}) {
+            assertNull(ok, Words.find(ok, true));
+        }
+    }
+
+    @Test public void swearsAreSeparate() {
+        for (String s : new String[]{"you bitch", "f*ck", "behenchod", "حرامی", "चूतिया"}) {
+            assertNull(s, Words.find(s, false));
+            assertNotNull(s, Words.find(s, true));
+        }
+    }
+
     @Test public void sites() {
         for (String bad : new String[]{"onlyfans.com", "www.OnlyFans.com", "api.tinder.com", "x.pornsite.net",
                 "anything.xxx", "pornhub.com."}) assertTrue(bad, Domains.blocked(bad));

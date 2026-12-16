@@ -6,19 +6,23 @@ A free Android app for families in Pakistan. It finds the apps that fill a phone
 
 ## What it does
 
-**Clean my phone.** Checks every app the user installed for warning signs, such as drawing over other apps, a hidden icon, a fake name, or watching calls. It explains each one and opens Android's uninstall screen.
+**Clean my phone.** Checks every app the user installed for warning signs, such as drawing over other apps, a hidden icon, a fake name, or watching calls. It explains each one and opens Android's uninstall screen. "Did a pop-up just appear?" lists the apps that opened in the last 15 minutes, including ones that came with the phone.
 
 **Block nudity.**
 
 - *Bad websites:* adult, dating and scam sites do not open in any app. Google and YouTube stay in their safer modes.
 - *Reels, videos and pictures:* in video apps and browsers, the screen is covered and muted when uncovered private parts or phrases such as "click here to meet" appear. Picture checks need Android 11 or newer.
+- Bad words are matched in English, Roman Urdu / Hindi, Urdu and Hindi, including tricks such as "s3x". Swear words can be allowed.
+- *Lock whole apps* such as TikTok, for small children.
+- *Keep protection on:* guides the user through each phone brand's battery settings, and warns if blocking stops.
 - *Optional:* cover cleavage and revealing clothes too. This also covers bikinis and some tight clothes.
 - A PIN is needed to turn protection off inside the app.
 
 ## What it cannot do
 
 - It makes mistakes. Some nudity can show for a moment or be missed, and some normal content can be covered.
-- It is not an antivirus, and it does not check apps that came with the phone.
+- It is not an antivirus, and the scan skips apps that came with the phone.
+- It reads words on screen, not spoken words or text drawn inside a video.
 - Someone with the phone's own settings can still turn it off or uninstall it.
 - A phone with its own "Private DNS" address, or another VPN, bypasses the website filter.
 

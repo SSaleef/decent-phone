@@ -5,6 +5,8 @@ import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
+import android.content.pm.PackageManager;
+import android.content.pm.ResolveInfo;
 import android.content.res.ColorStateList;
 import android.graphics.Color;
 import android.graphics.Typeface;
@@ -13,8 +15,11 @@ import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
 import android.net.VpnService;
+import android.speech.tts.TextToSpeech;
+import android.telecom.TelecomManager;
 import android.text.InputFilter;
 import android.text.InputType;
+import android.text.format.DateFormat;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
@@ -26,6 +31,14 @@ import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
+
+import java.util.Arrays;
+import java.util.Date;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Locale;
+import java.util.Set;
+import java.util.TreeMap;
 
 /** One screen: protection on top, then the pop-up scanner. */
 public class MainActivity extends Activity {
@@ -43,7 +56,10 @@ public class MainActivity extends Activity {
     private Button scan;
     private boolean scanned;
     private boolean running;
+    static volatile boolean visible;
     private boolean shownSites;
+    private TextToSpeech voice;
+    private LinearLayout popups;
     private boolean shownScreen;
 
     @Override
@@ -82,6 +98,16 @@ public class MainActivity extends Activity {
         results = column();
         page.addView(results);
 
+        LinearLayout finder = card();
+        finder.addView(text(getString(R.string.popup_title), 19, INK, true));
+        finder.addView(text(getString(R.string.popup_body), 17, INK, false));
+        Button find = button(R.string.popup_button, PAGE, GREEN);
+        find.setOnClickListener(v -> findPopup());
+        finder.addView(find, spaced());
+        popups = column();
+        finder.addView(popups);
+        page.addView(finder, spaced());
+
         LinearLayout web = card();
         web.addView(text(getString(R.string.web_title), 19, INK, true));
         web.addView(text(getString(R.string.web_body), 17, INK, false));
@@ -110,6 +136,7 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        visible = true;
         if (Prefs.wanted(this) && !FilterVpn.running) FilterVpn.start(this);
         showProtection();
         scan.postDelayed(watch, 500);
@@ -128,6 +155,8 @@ public class MainActivity extends Activity {
     @Override
     protected void onPause() {
         super.onPause();
+        visible = false;
+        if (voice != null) voice.stop();
         scan.removeCallbacks(watch);
     }
 
@@ -142,6 +171,9 @@ public class MainActivity extends Activity {
         shownScreen = screen;
         protection.removeAllViews();
         protection.addView(text(getString(R.string.protect_title), 24, INK, true));
+        Button listen = button(R.string.listen, PAGE, GREEN);
+        listen.setOnClickListener(v -> speak());
+        protection.addView(listen);
         if (sites && screen) protection.addView(text(getString(R.string.protected_now), 20, GREEN, true));
         else protection.addView(text(getString(R.string.protect_body), 17, INK, false));
         if (wanted) {
@@ -166,6 +198,17 @@ public class MainActivity extends Activity {
                     Uri.fromParts("package", getPackageName(), null))));
             protection.addView(help, spaced());
         }
+        if (sites && screen) showKeepOn();
+        if (wanted) {
+            boolean swears = Prefs.swears(this);
+            choice(R.string.swears_title, swears ? R.string.swears_on : R.string.swears_off,
+                    swears ? R.string.strict_allow : R.string.strict_cover, () -> {
+                if (swears) askPin(false, () -> setSwears(false)); else setSwears(true);
+            });
+            int n = Prefs.locked(this).size();
+            choice(R.string.lock_title, n == 0 ? R.string.lock_none : R.string.lock_some, R.string.lock_button,
+                    () -> askPin(false, this::chooseLocked));
+        }
         if (wanted && Build.VERSION.SDK_INT >= 30) {
             boolean strict = Prefs.strict(this);
             protection.addView(text(getString(R.string.strict_title), 19, INK, true), spaced());
@@ -182,6 +225,140 @@ public class MainActivity extends Activity {
             off.setOnClickListener(v -> askPin(false, this::turnOff));
             protection.addView(off, spaced());
         }
+    }
+
+    private void choice(int title, int state, int action, Runnable tap) {
+        protection.addView(text(getString(title), 19, INK, true), spaced());
+        protection.addView(text(getString(state, Prefs.locked(this).size()), 16, INK, false));
+        Button b = button(action, PAGE, GREEN);
+        b.setOnClickListener(v -> tap.run());
+        protection.addView(b, spaced());
+    }
+
+    /** Steps that stop the phone from closing this app. Shown only while something is left to do. */
+    private void showKeepOn() {
+        boolean battery = KeepOn.batteryFree(this);
+        int brand = Prefs.brandDone(this) ? 0 : KeepOn.help(KeepOn.brand());
+        boolean notify = Build.VERSION.SDK_INT < 33 || checkSelfPermission("android.permission.POST_NOTIFICATIONS")
+                == PackageManager.PERMISSION_GRANTED;
+        if (battery && brand == 0 && notify) return;
+        protection.addView(text(getString(R.string.keep_title), 19, AMBER, true), spaced());
+        protection.addView(text(getString(R.string.keep_body), 16, INK, false));
+        if (!notify) {
+            Button b = button(R.string.keep_notify, GREEN, Color.WHITE);
+            b.setOnClickListener(v -> requestPermissions(new String[]{"android.permission.POST_NOTIFICATIONS"}, 8));
+            protection.addView(b, spaced());
+        } else if (!battery) {
+            Button b = button(R.string.keep_battery, GREEN, Color.WHITE);
+            b.setOnClickListener(v -> open(KeepOn.askBattery(this)));
+            protection.addView(b, spaced());
+        } else {
+            protection.addView(text(getString(brand), 17, INK, false));
+            Button b = button(R.string.keep_open, GREEN, Color.WHITE);
+            b.setOnClickListener(v -> KeepOn.openBrandScreen(this));
+            protection.addView(b, spaced());
+            Button done = button(R.string.keep_done, PAGE, GREEN);
+            done.setOnClickListener(v -> { Prefs.setBrandDone(this); showProtection(); });
+            protection.addView(done, spaced());
+        }
+    }
+
+    @Override
+    public void onRequestPermissionsResult(int code, String[] names, int[] results) {
+        super.onRequestPermissionsResult(code, names, results);
+        if (results.length > 0 && results[0] != PackageManager.PERMISSION_GRANTED) {
+            // Android may not ask twice, so open the page where it can be switched on.
+            open(new Intent("android.settings.APP_NOTIFICATION_SETTINGS")
+                    .putExtra("android.provider.extra.APP_PACKAGE", getPackageName()));
+        }
+        showProtection();
+    }
+
+    private void setSwears(boolean on) {
+        Prefs.setSwears(this, on);
+        showProtection();
+    }
+
+    /** Every app with an icon, except the ones a phone is unusable or unsafe without. */
+    private void chooseLocked() {
+        PackageManager pm = getPackageManager();
+        Set<String> skip = new HashSet<>(Arrays.asList(getPackageName(), "com.android.settings", "com.android.vending",
+                "com.android.phone", "com.google.android.dialer", "com.samsung.android.dialer", "com.android.contacts"));
+        String dialer = getSystemService(TelecomManager.class).getDefaultDialerPackage();
+        if (dialer != null) skip.add(dialer);
+        TreeMap<String, String> byName = new TreeMap<>(String.CASE_INSENSITIVE_ORDER);
+        for (ResolveInfo r : pm.queryIntentActivities(new Intent(Intent.ACTION_MAIN)
+                .addCategory(Intent.CATEGORY_LAUNCHER), 0)) {
+            String p = r.activityInfo.packageName, name = String.valueOf(r.loadLabel(pm));
+            if (!skip.contains(p)) byName.put(byName.containsKey(name) ? name + " (" + p + ")" : name, p);
+        }
+        String[] names = byName.keySet().toArray(new String[0]);
+        String[] packages = byName.values().toArray(new String[0]);
+        Set<String> locked = Prefs.locked(this);
+        boolean[] ticks = new boolean[names.length];
+        for (int i = 0; i < names.length; i++) ticks[i] = locked.contains(packages[i]);
+        new AlertDialog.Builder(this).setTitle(R.string.lock_pick)
+                .setMultiChoiceItems(names, ticks, (d, i, on) -> {
+                    if (on) locked.add(packages[i]); else locked.remove(packages[i]);
+                })
+                .setPositiveButton(R.string.ok, (d, w) -> {
+                    Prefs.setLocked(this, locked);
+                    if (ScreenGuard.instance != null) ScreenGuard.instance.applyLocks();
+                    showProtection();
+                })
+                .setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void findPopup() {
+        if (!Recent.allowed(this)) {
+            new AlertDialog.Builder(this).setTitle(R.string.usage_title).setMessage(R.string.usage_body)
+                    .setPositiveButton(R.string.agree, (d, w) -> open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)))
+                    .setNegativeButton(R.string.cancel, null).show();
+            return;
+        }
+        popups.removeAllViews();
+        List<Recent.Item> items = Recent.list(this);
+        popups.addView(text(getString(items.isEmpty() ? R.string.popup_none : R.string.popup_found), 17, INK, true));
+        for (Recent.Item i : items) {
+            LinearLayout head = new LinearLayout(this);
+            head.setGravity(Gravity.CENTER_VERTICAL);
+            ImageView icon = new ImageView(this);
+            icon.setImageDrawable(i.icon);
+            LinearLayout.LayoutParams ip = new LinearLayout.LayoutParams(dp(40), dp(40));
+            ip.setMarginEnd(dp(12));
+            head.addView(icon, ip);
+            head.addView(text(i.label + "\n" + DateFormat.getTimeFormat(this).format(new Date(i.time)), 17, INK, false),
+                    new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1));
+            popups.addView(head, spaced());
+            Uri pkg = Uri.fromParts("package", i.packageName, null);
+            // Apps that came with the phone cannot be deleted, only disabled on their settings page.
+            Button b = button(i.cameWithPhone ? R.string.settings : R.string.delete, PAGE, i.cameWithPhone ? GREEN : RED);
+            b.setOnClickListener(v -> open(new Intent(i.cameWithPhone
+                    ? Settings.ACTION_APPLICATION_DETAILS_SETTINGS : Intent.ACTION_DELETE, pkg)));
+            popups.addView(b, spaced());
+        }
+    }
+
+    /** Reads the next step aloud for people who do not read easily. */
+    private void speak() {
+        int step = !Prefs.wanted(this) ? R.string.say_start : !sitesOn() ? R.string.say_sites
+                : !screenOn() ? R.string.say_screen : R.string.say_done;
+        if (voice != null) voice.shutdown();
+        voice = new TextToSpeech(getApplicationContext(), ok -> runOnUiThread(() -> {
+            Locale lang = Prefs.language(this).equals("ur") ? new Locale("ur", "PK") : Locale.ENGLISH;
+            if (ok != TextToSpeech.SUCCESS || voice == null || voice.setLanguage(lang) < TextToSpeech.LANG_AVAILABLE) {
+                if (!isDestroyed()) Toast.makeText(this, R.string.no_voice, Toast.LENGTH_LONG).show();
+                return;
+            }
+            voice.speak(getString(step), TextToSpeech.QUEUE_FLUSH, null, "step");
+        }));
+    }
+
+    @Override
+    protected void onDestroy() {
+        if (voice != null) voice.shutdown();
+        voice = null;
+        super.onDestroy();
     }
 
     private void setStrict(boolean on) {
@@ -257,6 +434,7 @@ public class MainActivity extends Activity {
 
     private void turnOff() {
         Prefs.setWanted(this, false);
+        Prefs.setGuardSeen(this, false);
         FilterVpn.stop(this);
         ScreenGuard guard = ScreenGuard.instance;
         if (guard != null) guard.disableSelf();

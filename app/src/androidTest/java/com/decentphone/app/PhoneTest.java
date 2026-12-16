@@ -69,6 +69,8 @@ public class PhoneTest {
         FilterVpn.stop(app);
         Prefs.setWanted(app, false);
         Prefs.setStrict(app, false);
+        Prefs.setLocked(app, new java.util.HashSet<>());
+        Prefs.setGuardSeen(app, false);
     }
 
     @Test public void mainScreenOpensInBothLanguages() throws Exception {
@@ -111,6 +113,70 @@ public class PhoneTest {
             assertTrue(s[NudityDetector.FACE_FEMALE] > 0.5f);
             assertTrue(NudityDetector.worst(s, NudityDetector.BLOCKED) < NudityDetector.LIMIT);
         }
+    }
+
+    @Test public void lockedAppCannotBeUsed() throws Exception {
+        Prefs.setLocked(app, java.util.Collections.singleton(app.getPackageName() + ".test"));
+        guardOn();
+        showTestScreen("Cricket highlights");
+        await("lock shown", 10, () -> ScreenGuard.instance != null && ScreenGuard.instance.isLocking());
+        Thread.sleep(1500);
+        assertTrue(covering());
+        shell("input keyevent KEYCODE_HOME");
+        await("lock gone at home", 10, () -> !covering());
+        Prefs.setLocked(app, new java.util.HashSet<>());
+        ScreenGuard.instance.applyLocks();
+        showTestScreen("Cricket highlights");
+        Thread.sleep(2000);
+        assertFalse(covering());
+    }
+
+    @Test public void swearsFollowTheChoice() throws Exception {
+        guardOn();
+        Prefs.setSwears(app, false);
+        showTestScreen("harami");
+        Thread.sleep(2000);
+        assertFalse(covering());
+        Prefs.setSwears(app, true);
+        showTestScreen("haramzada");
+        await("swear covered", 10, PhoneTest::covering);
+    }
+
+    @Test public void popupFinderNamesTheApp() throws Exception {
+        shell("appops set " + app.getPackageName() + " GET_USAGE_STATS allow");
+        assertTrue(Recent.allowed(app));
+        showTestScreen("Pop-up");
+        await("app found", 15, () -> {
+            for (Recent.Item i : Recent.list(app)) if (i.packageName.endsWith(".app.test")) return true;
+            return false;
+        });
+    }
+
+    @Test public void brands() {
+        assertEquals(KeepOn.Brand.XIAOMI, KeepOn.brand("Xiaomi Redmi"));
+        assertEquals(KeepOn.Brand.TRANSSION, KeepOn.brand("INFINIX MOBILITY LIMITED Infinix"));
+        assertEquals(KeepOn.Brand.OPPO, KeepOn.brand("realme realme"));
+        assertEquals(KeepOn.Brand.OTHER, KeepOn.brand("Google google"));
+        for (KeepOn.Brand b : KeepOn.Brand.values()) {
+            if (b != KeepOn.Brand.OTHER) assertFalse(app.getString(KeepOn.help(b)).isEmpty());
+        }
+    }
+
+    @Test public void warnsWhenScreenCheckStops() throws Exception {
+        if (Build.VERSION.SDK_INT >= 33) shell("pm grant " + app.getPackageName() + " android.permission.POST_NOTIFICATIONS");
+        shell("appops set " + app.getPackageName() + " ACTIVATE_VPN allow");
+        FilterVpn.GUARD_GRACE_MS = 1000;
+        guardOn();
+        assertTrue(FilterVpn.start(app));
+        await("filter on", 10, () -> FilterVpn.running);
+        shell("settings delete secure enabled_accessibility_services");
+        await("guard off", 10, () -> ScreenGuard.instance == null);
+        await("warning", 45, () -> {
+            for (android.service.notification.StatusBarNotification n : app.getSystemService(
+                    android.app.NotificationManager.class).getActiveNotifications()) if (n.getId() == 2) return true;
+            return false;
+        });
+        app.getSystemService(android.app.NotificationManager.class).cancel(2);
     }
 
     @Test public void strictChoice() {

@@ -10,6 +10,7 @@ import android.content.pm.ServiceInfo;
 import android.net.VpnService;
 import android.os.Build;
 import android.os.ParcelFileDescriptor;
+import android.os.SystemClock;
 import android.system.ErrnoException;
 import android.system.Os;
 import android.system.OsConstants;
@@ -38,6 +39,7 @@ public class FilterVpn extends VpnService {
     private static final String TUNNEL_DNS = "10.111.222.2";
 
     static volatile boolean running;
+    static volatile long GUARD_GRACE_MS = 60_000; // shorter in tests
 
     private volatile ParcelFileDescriptor tunnel;
     private Thread reader;
@@ -102,6 +104,7 @@ public class FilterVpn extends VpnService {
         poll.events = (short) OsConstants.POLLIN;
         try {
             while (tunnel == fd) {
+                checkGuard();
                 poll.revents = 0;
                 if (Os.poll(new StructPollfd[]{poll}, 1000) == 0) continue;
                 int n = in.read(buf);
@@ -111,6 +114,44 @@ public class FilterVpn extends VpnService {
         } catch (IOException | ErrnoException e) {
             if (tunnel == fd) Log.e(TAG, "filter stopped", e);
         }
+    }
+
+    private long guardGoneSince;
+    private long nextGuardCheck;
+
+    /** Some phones silently switch off the screen check. Tell the parent when that happens. */
+    private void checkGuard() {
+        long now = SystemClock.elapsedRealtime();
+        if (now < nextGuardCheck) return;
+        nextGuardCheck = now + 10_000;
+        if (ScreenGuard.instance != null || !Prefs.wanted(this) || !Prefs.guardSeen(this)) {
+            if (guardGoneSince > 0) getSystemService(NotificationManager.class).cancel(2);
+            guardGoneSince = 0;
+        } else if (guardGoneSince == 0) {
+            guardGoneSince = now;
+        } else if (guardGoneSince > 0 && now - guardGoneSince > GUARD_GRACE_MS) {
+            guardGoneSince = Long.MAX_VALUE; // Once is enough.
+            warn(this, R.string.warn_screen);
+        }
+    }
+
+    static void warn(Context c, int text) {
+        NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
+        Context words = Prefs.localised(c);
+        Notification.Builder b;
+        if (Build.VERSION.SDK_INT >= 26) {
+            nm.createNotificationChannel(new NotificationChannel("warn", words.getString(R.string.warn_title),
+                    NotificationManager.IMPORTANCE_HIGH));
+            b = new Notification.Builder(c, "warn");
+        } else {
+            b = new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH);
+        }
+        nm.notify(2, b.setSmallIcon(R.drawable.ic_shield).setContentTitle(words.getString(R.string.warn_title))
+                .setContentText(words.getString(text))
+                .setStyle(new Notification.BigTextStyle().bigText(words.getString(text)))
+                .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
+                        PendingIntent.FLAG_IMMUTABLE))
+                .setAutoCancel(true).build());
     }
 
     private void answer(Dns.Query q, FileOutputStream out) {
@@ -165,7 +206,11 @@ public class FilterVpn extends VpnService {
         stopSelf();
     }
 
-    @Override public void onRevoke() { shutDown(); }
+    @Override
+    public void onRevoke() {
+        if (Prefs.wanted(this)) warn(this, R.string.warn_sites);
+        shutDown();
+    }
 
     @Override
     public void onDestroy() {

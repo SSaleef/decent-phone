@@ -3,6 +3,7 @@ package com.decentphone.app;
 import android.accessibilityservice.AccessibilityService;
 import android.accessibilityservice.AccessibilityServiceInfo;
 import android.annotation.TargetApi;
+import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Color;
 import android.graphics.PixelFormat;
@@ -16,9 +17,12 @@ import android.os.SystemClock;
 import android.util.Log;
 import android.view.Display;
 import android.view.Gravity;
+import android.view.View;
 import android.view.WindowManager;
 import android.view.accessibility.AccessibilityEvent;
 import android.view.accessibility.AccessibilityNodeInfo;
+import android.widget.Button;
+import android.widget.LinearLayout;
 import android.widget.TextView;
 
 import java.util.ArrayDeque;
@@ -45,7 +49,8 @@ public class ScreenGuard extends AccessibilityService {
     private HandlerThread thread;
     private Handler worker;
     private NudityDetector detector;
-    private Set<String> watched = new HashSet<>();
+    private volatile Set<String> watched = new HashSet<>();
+    private volatile Set<String> locked = new HashSet<>();
 
     // Used on the worker thread only.
     private boolean ticking;
@@ -53,16 +58,20 @@ public class ScreenGuard extends AccessibilityService {
     private long screenshotAskedAt;
     private boolean badWords;
     private boolean badPicture;
+    private boolean lockedApp;
     private int cleanInARow;
 
     // Used on the main thread only.
-    private TextView cover;
+    private View cover;
+    private boolean coverIsLock;
     private boolean muted;
 
     @Override
     protected void onServiceConnected() {
         AccessibilityServiceInfo info = getServiceInfo();
         if (info != null && info.packageNames != null) watched = new HashSet<>(Arrays.asList(info.packageNames));
+        applyLocks();
+        Prefs.setGuardSeen(this, true);
         thread = new HandlerThread("screen-guard");
         thread.start();
         worker = new Handler(thread.getLooper());
@@ -87,6 +96,18 @@ public class ScreenGuard extends AccessibilityService {
         wake();
     }
 
+    /** Call after the parent changes the list of locked apps. */
+    void applyLocks() {
+        locked = Prefs.locked(this);
+        AccessibilityServiceInfo info = getServiceInfo();
+        if (info == null) return;
+        Set<String> all = new HashSet<>(watched);
+        all.addAll(locked); // Only to notice that a locked app opened; its screen is never read.
+        info.packageNames = all.toArray(new String[0]);
+        setServiceInfo(info);
+        if (worker != null) wake();
+    }
+
     private void wake() {
         worker.post(() -> {
             if (ticking) return;
@@ -98,6 +119,17 @@ public class ScreenGuard extends AccessibilityService {
     private void tick() {
         AccessibilityNodeInfo root = getRootInActiveWindow();
         String pkg = root == null ? "" : String.valueOf(root.getPackageName());
+        if (pkg.equals(getPackageName()) && lockedApp && !MainActivity.visible) {
+            worker.postDelayed(this::tick, TICK_MS); // The finger is on our own lock screen.
+            return;
+        }
+        lockedApp = Prefs.wanted(this) && locked.contains(pkg);
+        if (lockedApp) {
+            badWords = badPicture = false;
+            refresh();
+            worker.postDelayed(this::tick, TICK_MS);
+            return;
+        }
         if (!Prefs.wanted(this) || !watched.contains(pkg)) {
             ticking = false; // The next event from a watched app starts it again.
             badWords = badPicture = false;
@@ -117,12 +149,14 @@ public class ScreenGuard extends AccessibilityService {
     private static boolean canSeeUnderCover() { return Build.VERSION.SDK_INT >= 34; }
 
     private boolean hasBadWords(AccessibilityNodeInfo root) {
+        boolean swears = Prefs.swears(this);
         ArrayDeque<AccessibilityNodeInfo> todo = new ArrayDeque<>();
         todo.add(root);
         for (int seen = 0; !todo.isEmpty() && seen < MAX_NODES; seen++) {
             AccessibilityNodeInfo n = todo.poll();
             if (!n.isVisibleToUser()) continue;
-            if (Words.find(n.getText()) != null || Words.find(n.getContentDescription()) != null) return true;
+            if (Words.find(n.getText(), swears) != null
+                    || Words.find(n.getContentDescription(), swears) != null) return true;
             for (int i = 0; i < n.getChildCount(); i++) {
                 AccessibilityNodeInfo child = n.getChild(i);
                 if (child != null) todo.add(child);
@@ -178,23 +212,45 @@ public class ScreenGuard extends AccessibilityService {
     }
 
     private void refresh() {
-        boolean hide = badWords || badPicture;
-        main.post(() -> { if (hide) showCover(); else removeCover(); });
+        boolean lock = lockedApp, hide = badWords || badPicture || lock;
+        main.post(() -> {
+            if (cover != null && coverIsLock != lock) removeCover();
+            if (hide) showCover(lock); else removeCover();
+        });
     }
 
-    private void showCover() {
+    private void showCover(boolean lock) {
         if (cover != null || instance == null) return;
-        TextView v = new TextView(this);
-        v.setText(Prefs.localised(this).getString(R.string.covered));
-        v.setTextSize(26);
+        Context words = Prefs.localised(this);
+        TextView t = new TextView(this);
+        t.setText(words.getString(lock ? R.string.app_locked : R.string.covered));
+        t.setTextSize(26);
+        t.setGravity(Gravity.CENTER);
+        t.setTextColor(Color.WHITE);
+        LinearLayout v = new LinearLayout(this);
+        v.setOrientation(LinearLayout.VERTICAL);
         v.setGravity(Gravity.CENTER);
-        v.setTextColor(Color.WHITE);
+        int pad = Math.round(32 * getResources().getDisplayMetrics().density);
+        v.setPadding(pad, pad, pad, pad);
         v.setBackgroundColor(Color.rgb(11, 107, 79));
+        v.addView(t);
+        if (lock) {
+            Button home = new Button(this);
+            home.setText(words.getString(R.string.go_home));
+            home.setAllCaps(false);
+            home.setTextSize(20);
+            home.setOnClickListener(x -> performGlobalAction(GLOBAL_ACTION_HOME));
+            LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT);
+            hp.topMargin = pad;
+            v.addView(home, hp);
+        }
         WindowManager.LayoutParams p = new WindowManager.LayoutParams(
                 WindowManager.LayoutParams.MATCH_PARENT, WindowManager.LayoutParams.MATCH_PARENT,
                 WindowManager.LayoutParams.TYPE_ACCESSIBILITY_OVERLAY,
-                // Swipes pass through, so the user can move to the next video or go back.
-                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE | WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+                // Swipes pass through a covered video, so the user can move on. A locked app gets no touches.
+                WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+                        | (lock ? 0 : WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE)
                         | WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN
                         | WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS,
                 PixelFormat.OPAQUE);
@@ -202,6 +258,7 @@ public class ScreenGuard extends AccessibilityService {
         try {
             getSystemService(WindowManager.class).addView(v, p);
             cover = v;
+            coverIsLock = lock;
             setMuted(true);
         } catch (RuntimeException e) {
             Log.e(TAG, "could not cover the screen", e);
@@ -231,6 +288,8 @@ public class ScreenGuard extends AccessibilityService {
     }
 
     boolean isCovering() { return cover != null; }
+
+    boolean isLocking() { return cover != null && coverIsLock; }
 
     @Override public void onInterrupt() { }
 

@@ -8,7 +8,9 @@ import android.util.Base64;
 import java.security.GeneralSecurityException;
 import java.security.MessageDigest;
 import java.security.SecureRandom;
+import java.util.HashSet;
 import java.util.Locale;
+import java.util.Set;
 
 import javax.crypto.SecretKeyFactory;
 import javax.crypto.spec.PBEKeySpec;
@@ -39,6 +41,30 @@ final class Prefs {
     static boolean strict(Context c) { return p(c).getBoolean("strict", false); }
 
     static void setStrict(Context c, boolean on) { p(c).edit().putBoolean("strict", on).apply(); }
+
+    /** Cover swear words too. On unless the parent allows them. */
+    static boolean swears(Context c) { return p(c).getBoolean("swears", true); }
+
+    static void setSwears(Context c, boolean on) { p(c).edit().putBoolean("swears", on).apply(); }
+
+    /** Apps the parent has locked completely. */
+    static Set<String> locked(Context c) {
+        return new HashSet<>(p(c).getStringSet("locked", new HashSet<>()));
+    }
+
+    static void setLocked(Context c, Set<String> apps) {
+        p(c).edit().putStringSet("locked", new HashSet<>(apps)).apply();
+    }
+
+    /** The user says the phone maker's own battery setting is done. Android gives no way to check it. */
+    static boolean brandDone(Context c) { return p(c).getBoolean("brand_done", false); }
+
+    static void setBrandDone(Context c) { p(c).edit().putBoolean("brand_done", true).apply(); }
+
+    /** The screen check has worked at least once, so a later silence means the phone stopped it. */
+    static boolean guardSeen(Context c) { return p(c).getBoolean("guard_seen", false); }
+
+    static void setGuardSeen(Context c, boolean seen) { p(c).edit().putBoolean("guard_seen", seen).apply(); }
 
     static boolean hasPin(Context c) { return p(c).contains("pin"); }
 
