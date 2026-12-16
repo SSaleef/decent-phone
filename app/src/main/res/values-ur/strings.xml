@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Decent Phone</string>
-    <string name="tagline">وہ ایپس ڈھونڈیں جو فون پر بار بار اشتہار دکھاتی ہیں</string>
+    <string name="tagline">اشتہار والی ایپس ہٹائیں اور فحش مواد روکیں</string>
     <string name="scan">میرا فون چیک کریں</string>
     <string name="scanning">ایپس چیک ہو رہی ہیں…</string>
     <string name="other_language">English</string>
@@ -15,7 +15,7 @@
     <string name="web_title">ویب سائٹس کے اشتہار</string>
     <string name="web_body">کبھی اشتہار کروم سے آتے ہیں۔ کروم کے نوٹیفکیشن کھولیں اور ہر انجان ویب سائٹ کو بند کر دیں۔</string>
     <string name="web_button">کروم کے نوٹیفکیشن کھولیں</string>
-    <string name="limits">Decent Phone خطرے کی نشانیاں دیکھتی ہے۔ یہ اینٹی وائرس نہیں اور غلطی کر سکتی ہے۔ فون کے ساتھ آنے والی ایپس چیک نہیں ہوتیں۔ آپ کی کوئی چیز فون سے باہر نہیں جاتی۔</string>
+    <string name="limits">یہ ایپ غلطی کر سکتی ہے اور کچھ چیزیں رہ سکتی ہیں۔ یہ اینٹی وائرس نہیں اور فون کے ساتھ آنے والی ایپس چیک نہیں کرتی۔ تصویریں اور ایپس کی فہرست فون سے باہر نہیں جاتیں۔ ویب سائٹ بلاکنگ آن ہو تو صرف ویب سائٹ کا نام Cloudflare کے مفت فیملی فلٹر سے چیک ہوتا ہے۔</string>
     <string name="cannot_open">یہ اسکرین آپ کے فون پر نہیں کھل سکی۔</string>
     <string name="r_overlay">دوسری ایپس کے اوپر چیزیں دکھا سکتی ہے</string>
     <string name="r_fullscreen">خود سے پوری اسکرین پر کھل سکتی ہے</string>
@@ -28,4 +28,37 @@
     <string name="r_admin">اس کے پاس خاص کنٹرول ہے، ڈیلیٹ کرنا مشکل ہو سکتا ہے</string>
     <string name="r_adult">نام سے بالغوں یا ڈیٹنگ والی ایپ لگتی ہے</string>
     <string name="r_fake">مشہور ایپ کا نام استعمال کرتی ہے مگر اصلی نہیں</string>
+    <string name="protect_title">فحش مواد بلاک کریں</string>
+    <string name="protect_body">بری ویب سائٹس بند کرتی ہے اور ٹک ٹاک، انسٹاگرام، یوٹیوب اور براؤزر میں ننگی تصویریں چھپاتی ہے۔</string>
+    <string name="row_sites">بری ویب سائٹس</string>
+    <string name="row_screen">ریلز، ویڈیوز اور تصویریں</string>
+    <string name="state_on">✓ %1$s: بند ہیں</string>
+    <string name="state_off">✗ %1$s: ابھی بند نہیں</string>
+    <string name="turn_on">حفاظت آن کریں</string>
+    <string name="continue_setup">سیٹ اپ مکمل کریں</string>
+    <string name="turn_off">حفاظت بند کریں</string>
+    <string name="protected_now">یہ فون محفوظ ہے</string>
+    <string name="old_android">یہ اینڈرائیڈ پرانا ہے: ویب سائٹس اور برے الفاظ بند ہوں گے مگر تصویریں چیک نہیں ہو سکتیں۔</string>
+    <string name="private_dns">اس فون پر “Private DNS” لگا ہے، اس لیے کچھ بری ویب سائٹس کھل سکتی ہیں۔ نیٹ ورک سیٹنگز میں اسے Automatic کریں۔</string>
+    <string name="pin_new">4 ہندسوں کا پن چنیں۔ حفاظت بند کرنے کے لیے یہی چاہیے ہوگا۔</string>
+    <string name="pin_ask">اپنا پن لکھیں</string>
+    <string name="pin_short">پن 4 ہندسوں کا ہونا چاہیے</string>
+    <string name="pin_wrong">غلط پن</string>
+    <string name="ok">ٹھیک ہے</string>
+    <string name="cancel">رہنے دیں</string>
+    <string name="agree">مجھے منظور ہے، آگے بڑھیں</string>
+    <string name="disclosure_title">کیا Decent Phone اسکرین چیک کر سکتی ہے؟</string>
+    <string name="disclosure">Decent Phone اینڈرائیڈ کی Accessibility سروس سے ویڈیو ایپس اور براؤزر کے الفاظ پڑھتی اور تصویریں دیکھتی ہے تاکہ ننگی چیزیں چھپا سکے۔
+
+• سب کچھ فون کے اندر ہی چیک ہوتا ہے۔ کچھ محفوظ یا بھیجا نہیں جاتا۔
+• یہ واٹس ایپ، میسج یا بینک کی ایپس نہیں دیکھتی۔
+
+اگلی اسکرین پر Decent Phone پر ٹیپ کریں اور اسے آن کریں۔</string>
+    <string name="restricted_help">فون “Restricted setting” لکھتا ہے؟ یہاں ٹیپ کریں، پھر اوپر ⋮ اور “Allow restricted settings” دبائیں۔ پھر واپس آ کر دوبارہ کوشش کریں۔</string>
+    <string name="covered">بلاک کر دیا گیا
+
+اگلی ویڈیو کے لیے اوپر سوائپ کریں یا واپس جائیں</string>
+    <string name="notification">بری ویب سائٹس بند ہیں</string>
+    <string name="guard_description">ویڈیو ایپس اور براؤزر میں ننگی چیزیں اور برے الفاظ چھپاتی ہے۔ سب کچھ اسی فون پر چیک ہوتا ہے۔ یہ واٹس ایپ، میسج یا بینک کی ایپس نہیں دیکھتی۔</string>
+    <string name="clean_title">فون صاف کریں</string>
 </resources>

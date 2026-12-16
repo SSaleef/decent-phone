@@ -1,0 +1,178 @@
+package com.decentphone.app;
+
+import static org.junit.Assert.*;
+
+import android.app.Instrumentation;
+import android.app.UiAutomation;
+import android.content.ComponentName;
+import android.content.Context;
+import android.content.Intent;
+import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.Build;
+import android.os.ParcelFileDescriptor;
+import android.util.Log;
+
+import androidx.test.ext.junit.runners.AndroidJUnit4;
+import androidx.test.platform.app.InstrumentationRegistry;
+
+import org.junit.After;
+import org.junit.Before;
+import org.junit.Test;
+import org.junit.runner.RunWith;
+
+import java.io.FileInputStream;
+import java.net.InetAddress;
+import java.net.UnknownHostException;
+import java.util.concurrent.Callable;
+
+/** Runs on a real or virtual phone. */
+@RunWith(AndroidJUnit4.class)
+public class PhoneTest {
+    private final Instrumentation inst = InstrumentationRegistry.getInstrumentation();
+    private final Context app = inst.getTargetContext();
+
+    private void shell(String cmd) throws Exception {
+        try (ParcelFileDescriptor p = inst.getUiAutomation(UiAutomation.FLAG_DONT_SUPPRESS_ACCESSIBILITY_SERVICES)
+                .executeShellCommand(cmd); FileInputStream in = new FileInputStream(p.getFileDescriptor())) {
+            byte[] b = new byte[4096];
+            while (in.read(b) > 0) { }
+        }
+    }
+
+    private static void await(String what, int seconds, Callable<Boolean> ready) throws Exception {
+        for (int i = 0; i < seconds * 10; i++) {
+            if (ready.call()) return;
+            Thread.sleep(100);
+        }
+        fail("Timed out: " + what);
+    }
+
+    private void showTestScreen(String text) {
+        Intent i = new Intent().setComponent(new ComponentName(app.getPackageName() + ".test",
+                "com.decentphone.app.TestScreen")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK
+                | Intent.FLAG_ACTIVITY_SINGLE_TOP);
+        if (text != null) i.putExtra("text", text);
+        app.startActivity(i);
+    }
+
+    private static boolean covering() {
+        ScreenGuard g = ScreenGuard.instance;
+        return g != null && g.isCovering();
+    }
+
+    @Before public void reset() throws Exception { shell("input keyevent KEYCODE_WAKEUP"); shell("wm dismiss-keyguard"); }
+
+    @After public void off() throws Exception {
+        ScreenGuard.blockedClasses = NudityDetector.BLOCKED;
+        shell("settings delete secure enabled_accessibility_services");
+        FilterVpn.stop(app);
+        Prefs.setWanted(app, false);
+    }
+
+    @Test public void mainScreenOpensInBothLanguages() throws Exception {
+        for (String lang : new String[]{"ur", "en"}) {
+            Prefs.setLanguage(app, lang);
+            android.app.Activity a = inst.startActivitySync(new Intent(app, MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            inst.waitForIdleSync();
+            inst.runOnMainSync(a::finish);
+        }
+    }
+
+    @Test public void scannerReadsThisPhone() {
+        Scanner.Report r = new Scanner(app).scan();
+        Log.i("DecentPhone", "TEST scanned " + r.checked + " apps, red " + r.red + ", yellow " + r.yellow);
+        assertTrue(r.checked >= 1); // at least the test app itself
+    }
+
+    @Test public void pin() {
+        Prefs.setPin(app, "4821");
+        assertTrue(Prefs.checkPin(app, "4821"));
+        assertFalse(Prefs.checkPin(app, "1111"));
+    }
+
+    @Test public void modelMatchesTheOriginal() throws Exception {
+        Bitmap b = BitmapFactory.decodeStream(inst.getContext().getAssets().open("face.png"));
+        try (NudityDetector d = new NudityDetector(app)) {
+            long t = System.nanoTime();
+            float[] s = d.scan(b);
+            Log.i("DecentPhone", "TEST face " + s[NudityDetector.FACE_FEMALE] + " nudity "
+                    + NudityDetector.worst(s, NudityDetector.BLOCKED) + " ms " + (System.nanoTime() - t) / 1000000);
+            assertTrue(s[NudityDetector.FACE_FEMALE] > 0.5f);
+            assertTrue(NudityDetector.worst(s, NudityDetector.BLOCKED) < NudityDetector.LIMIT);
+        }
+    }
+
+    @Test public void badSitesDoNotOpen() throws Exception {
+        shell("appops set " + app.getPackageName() + " ACTIVATE_VPN allow");
+        Prefs.setWanted(app, true);
+        assertTrue(FilterVpn.start(app));
+        await("filter on", 10, () -> FilterVpn.running);
+        await("safe search", 15, () -> {
+            try {
+                return java.util.Arrays.equals(InetAddress.getByName("www.google.com").getAddress(), Domains.GOOGLE_SAFE);
+            } catch (UnknownHostException e) { return false; }
+        });
+        try {
+            InetAddress a = InetAddress.getByName("onlyfans.com");
+            fail("onlyfans.com opened at " + a);
+        } catch (UnknownHostException expected) { }
+        await("normal site works", 15, () -> {
+            try { return !InetAddress.getByName("example.com").isAnyLocalAddress(); }
+            catch (UnknownHostException e) { return false; }
+        });
+        FilterVpn.stop(app);
+        await("filter off", 10, () -> !FilterVpn.running);
+    }
+
+    private void guardOn() throws Exception {
+        Prefs.setWanted(app, true);
+        shell("settings put secure enabled_accessibility_services "
+                + app.getPackageName() + "/com.decentphone.app.ScreenGuard");
+        shell("settings put secure accessibility_enabled 1");
+        await("screen check on", 20, () -> ScreenGuard.instance != null);
+    }
+
+    @Test public void badWordsAreCovered() throws Exception {
+        guardOn();
+        showTestScreen("Cricket highlights from Lahore");
+        Thread.sleep(2500);
+        assertFalse(covering());
+        showTestScreen("Click here to meet girls near you");
+        await("cover shown", 10, PhoneTest::covering);
+        showTestScreen("Cricket highlights from Lahore");
+        await("cover gone", 10, () -> !covering());
+        showTestScreen("Click here to meet girls near you");
+        await("cover shown again", 10, PhoneTest::covering);
+        shell("input keyevent KEYCODE_HOME");
+        await("cover gone at home", 10, () -> !covering());
+    }
+
+    @Test public void badPicturesAreCovered() throws Exception {
+        if (Build.VERSION.SDK_INT < 30) return;
+        ScreenGuard.blockedClasses = new int[]{NudityDetector.FACE_FEMALE}; // harmless stand-in
+        guardOn();
+        int before = ScreenGuard.picturesChecked;
+        long t = System.currentTimeMillis();
+        showTestScreen(null);
+        await("picture covered", 25, PhoneTest::covering);
+        Log.i("DecentPhone", "TEST covered after ms " + (System.currentTimeMillis() - t)
+                + " checks " + (ScreenGuard.picturesChecked - before));
+        if (Build.VERSION.SDK_INT >= 34) {
+            Thread.sleep(3000);
+            assertTrue("cover must stay while the picture is there", covering());
+            showTestScreen("Cricket");
+            await("cover gone", 15, () -> !covering());
+        }
+    }
+
+    @Test public void ordinaryPicturesAreNotCovered() throws Exception {
+        if (Build.VERSION.SDK_INT < 30) return;
+        guardOn();
+        int before = ScreenGuard.picturesChecked;
+        showTestScreen(null);
+        await("pictures checked", 25, () -> ScreenGuard.picturesChecked >= before + 4);
+        assertFalse(covering());
+    }
+}

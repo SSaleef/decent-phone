@@ -1,31 +1,33 @@
 package com.decentphone.app;
 
 import android.app.Activity;
+import android.app.AlertDialog;
 import android.content.ActivityNotFoundException;
 import android.content.Context;
 import android.content.Intent;
 import android.content.res.ColorStateList;
-import android.content.res.Configuration;
 import android.graphics.Color;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
+import android.net.VpnService;
+import android.text.InputFilter;
+import android.text.InputType;
 import android.provider.Settings;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
 import android.widget.Button;
+import android.widget.EditText;
 import android.widget.ImageView;
 import android.widget.LinearLayout;
 import android.widget.ScrollView;
 import android.widget.TextView;
 import android.widget.Toast;
 
-import java.util.Locale;
-
-/** One screen: a big Scan button, then one card per suspicious app. */
+/** One screen: protection on top, then the pop-up scanner. */
 public class MainActivity extends Activity {
     private static final int GREEN = Color.rgb(11, 107, 79);
     private static final int RED = Color.rgb(179, 38, 30);
@@ -33,6 +35,9 @@ public class MainActivity extends Activity {
     private static final int INK = Color.rgb(28, 32, 30);
     private static final int PAGE = Color.rgb(243, 246, 244);
 
+    private static final int ASK_VPN = 7;
+
+    private LinearLayout protection;
     private LinearLayout results;
     private TextView status;
     private Button scan;
@@ -41,11 +46,7 @@ public class MainActivity extends Activity {
 
     @Override
     protected void attachBaseContext(Context base) {
-        // Urdu first; the choice is remembered.
-        String lang = base.getSharedPreferences("settings", MODE_PRIVATE).getString("lang", "ur");
-        Configuration c = new Configuration(base.getResources().getConfiguration());
-        c.setLocale(new Locale(lang));
-        super.attachBaseContext(base.createConfigurationContext(c));
+        super.attachBaseContext(Prefs.localised(base)); // Urdu first; the choice is remembered.
     }
 
     @Override
@@ -64,6 +65,10 @@ public class MainActivity extends Activity {
         page.addView(text(getString(R.string.app_name), 34, GREEN, true));
         page.addView(text(getString(R.string.tagline), 19, INK, false));
 
+        protection = card();
+        page.addView(protection, spaced());
+
+        page.addView(text(getString(R.string.clean_title), 24, INK, true), spaced());
         scan = button(R.string.scan, GREEN, Color.WHITE);
         scan.setTextSize(22);
         scan.setMinHeight(dp(72));
@@ -103,7 +108,124 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        if (Prefs.wanted(this) && !FilterVpn.running) FilterVpn.start(this);
+        showProtection();
+        scan.postDelayed(this::showProtection, 1200); // The services need a moment to start.
         if (scanned) startScan(); // Refresh after the user deletes an app.
+    }
+
+    private boolean sitesOn() { return Prefs.wanted(this) && FilterVpn.running; }
+
+    private boolean screenOn() { return Prefs.wanted(this) && ScreenGuard.instance != null; }
+
+    private void showProtection() {
+        if (isDestroyed()) return;
+        boolean sites = sitesOn(), screen = screenOn(), wanted = Prefs.wanted(this);
+        protection.removeAllViews();
+        protection.addView(text(getString(R.string.protect_title), 24, INK, true));
+        if (sites && screen) protection.addView(text(getString(R.string.protected_now), 20, GREEN, true));
+        else protection.addView(text(getString(R.string.protect_body), 17, INK, false));
+        if (wanted) {
+            row(sites, R.string.row_sites);
+            row(screen, R.string.row_screen);
+            if (Build.VERSION.SDK_INT < 30) protection.addView(text(getString(R.string.old_android), 16, AMBER, false));
+            if ("hostname".equals(Settings.Global.getString(getContentResolver(), "private_dns_mode"))) {
+                protection.addView(text(getString(R.string.private_dns), 16, AMBER, false));
+            }
+        }
+        if (!sites || !screen) {
+            Button on = button(wanted ? R.string.continue_setup : R.string.turn_on, GREEN, Color.WHITE);
+            on.setTextSize(22);
+            on.setMinHeight(dp(72));
+            on.setOnClickListener(v -> turnOn());
+            protection.addView(on, spaced());
+        }
+        if (wanted && !screen && Build.VERSION.SDK_INT >= 33) {
+            Button help = button(R.string.restricted_help, PAGE, AMBER);
+            help.setTextSize(16);
+            help.setOnClickListener(v -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    Uri.fromParts("package", getPackageName(), null))));
+            protection.addView(help, spaced());
+        }
+        if (wanted) {
+            Button off = button(R.string.turn_off, PAGE, RED);
+            off.setOnClickListener(v -> askPin(false));
+            protection.addView(off, spaced());
+        }
+    }
+
+    private void row(boolean on, int name) {
+        protection.addView(text(getString(on ? R.string.state_on : R.string.state_off, getString(name)),
+                18, on ? GREEN : RED, true));
+    }
+
+    /** Each tap moves to the next missing step: PIN, website filter, screen check. */
+    private void turnOn() {
+        if (!Prefs.hasPin(this)) { askPin(true); return; }
+        Prefs.setWanted(this, true);
+        Intent ask = VpnService.prepare(this);
+        if (ask != null) {
+            try {
+                startActivityForResult(ask, ASK_VPN);
+            } catch (ActivityNotFoundException e) {
+                Toast.makeText(this, R.string.cannot_open, Toast.LENGTH_LONG).show();
+            }
+            return;
+        }
+        if (!FilterVpn.running) FilterVpn.start(this);
+        if (ScreenGuard.instance == null) askScreenCheck();
+        scan.postDelayed(this::showProtection, 1200);
+    }
+
+    @Override
+    protected void onActivityResult(int request, int result, Intent data) {
+        super.onActivityResult(request, result, data);
+        if (request == ASK_VPN && result == RESULT_OK) turnOn();
+    }
+
+    private void askScreenCheck() {
+        new AlertDialog.Builder(this)
+                .setTitle(R.string.disclosure_title)
+                .setMessage(R.string.disclosure)
+                .setPositiveButton(R.string.agree, (d, w) ->
+                        open(new Intent(Settings.ACTION_ACCESSIBILITY_SETTINGS)))
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void askPin(boolean create) {
+        EditText box = new EditText(this);
+        box.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
+        box.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
+        box.setTextSize(28);
+        box.setGravity(Gravity.CENTER);
+        new AlertDialog.Builder(this)
+                .setMessage(create ? R.string.pin_new : R.string.pin_ask)
+                .setView(box)
+                .setPositiveButton(R.string.ok, (d, w) -> {
+                    String pin = box.getText().toString();
+                    if (create && pin.length() < 4) {
+                        Toast.makeText(this, R.string.pin_short, Toast.LENGTH_LONG).show();
+                        askPin(true);
+                    } else if (create) {
+                        Prefs.setPin(this, pin);
+                        turnOn();
+                    } else if (Prefs.checkPin(this, pin)) {
+                        turnOff();
+                    } else {
+                        Toast.makeText(this, R.string.pin_wrong, Toast.LENGTH_LONG).show();
+                    }
+                })
+                .setNegativeButton(R.string.cancel, null)
+                .show();
+    }
+
+    private void turnOff() {
+        Prefs.setWanted(this, false);
+        FilterVpn.stop(this);
+        ScreenGuard guard = ScreenGuard.instance;
+        if (guard != null) guard.disableSelf();
+        showProtection();
     }
 
     private void startScan() {
@@ -206,9 +328,7 @@ public class MainActivity extends Activity {
     }
 
     private void switchLanguage() {
-        String now = getSharedPreferences("settings", MODE_PRIVATE).getString("lang", "ur");
-        getSharedPreferences("settings", MODE_PRIVATE).edit()
-                .putString("lang", now.equals("ur") ? "en" : "ur").commit();
+        Prefs.setLanguage(this, Prefs.language(this).equals("ur") ? "en" : "ur");
         recreate();
     }
 

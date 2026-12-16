@@ -1,0 +1,61 @@
+package com.decentphone.app;
+
+import android.content.Context;
+import android.content.SharedPreferences;
+import android.content.res.Configuration;
+import android.util.Base64;
+
+import java.security.GeneralSecurityException;
+import java.security.MessageDigest;
+import java.security.SecureRandom;
+import java.util.Locale;
+
+import javax.crypto.SecretKeyFactory;
+import javax.crypto.spec.PBEKeySpec;
+
+/** The few things the app remembers: language, whether protection is wanted, and the PIN. */
+final class Prefs {
+    private Prefs() {}
+
+    private static SharedPreferences p(Context c) {
+        return c.getSharedPreferences("settings", Context.MODE_PRIVATE);
+    }
+
+    static String language(Context c) { return p(c).getString("lang", "ur"); }
+
+    static void setLanguage(Context c, String lang) { p(c).edit().putString("lang", lang).commit(); }
+
+    static Context localised(Context c) {
+        Configuration conf = new Configuration(c.getResources().getConfiguration());
+        conf.setLocale(new Locale(language(c)));
+        return c.createConfigurationContext(conf);
+    }
+
+    static boolean wanted(Context c) { return p(c).getBoolean("on", false); }
+
+    static void setWanted(Context c, boolean on) { p(c).edit().putBoolean("on", on).apply(); }
+
+    static boolean hasPin(Context c) { return p(c).contains("pin"); }
+
+    static void setPin(Context c, String pin) {
+        byte[] salt = new byte[16];
+        new SecureRandom().nextBytes(salt);
+        p(c).edit().putString("salt", Base64.encodeToString(salt, Base64.NO_WRAP))
+                .putString("pin", hash(pin, salt)).apply();
+    }
+
+    static boolean checkPin(Context c, String pin) {
+        byte[] salt = Base64.decode(p(c).getString("salt", ""), Base64.NO_WRAP);
+        return MessageDigest.isEqual(hash(pin, salt).getBytes(), p(c).getString("pin", "").getBytes());
+    }
+
+    private static String hash(String pin, byte[] salt) {
+        try {
+            byte[] h = SecretKeyFactory.getInstance("PBKDF2WithHmacSHA1")
+                    .generateSecret(new PBEKeySpec(pin.toCharArray(), salt, 20000, 160)).getEncoded();
+            return Base64.encodeToString(h, Base64.NO_WRAP);
+        } catch (GeneralSecurityException e) {
+            throw new IllegalStateException(e);
+        }
+    }
+}

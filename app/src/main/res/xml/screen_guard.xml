@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- packageNames is the full list of apps the screen blocker may look at. Never add chat or bank apps. -->
+<accessibility-service xmlns:android="http://schemas.android.com/apk/res/android"
+    android:accessibilityEventTypes="typeWindowStateChanged|typeWindowContentChanged|typeViewScrolled"
+    android:accessibilityFeedbackType="feedbackGeneric"
+    android:accessibilityFlags="flagReportViewIds"
+    android:canRetrieveWindowContent="true"
+    android:canTakeScreenshot="true"
+    android:description="@string/guard_description"
+    android:notificationTimeout="100"
+    android:packageNames="com.zhiliaoapp.musically,com.zhiliaoapp.musically.go,com.ss.android.ugc.trill,com.instagram.android,com.instagram.lite,com.instagram.barcelona,com.facebook.katana,com.facebook.lite,com.google.android.youtube,com.snapchat.android,com.kwai.bulldog,com.kwai.video,video.like,com.twitter.android,com.twitter.android.lite,com.reddit.frontpage,com.pinterest,com.android.chrome,com.sec.android.app.sbrowser,org.mozilla.firefox,com.opera.browser,com.opera.mini.native,com.microsoft.emmx,com.brave.browser,com.UCMobile.intl,com.mi.globalbrowser,com.transsion.phoenix,com.vivo.browser,com.heytap.browser"
+    android:settingsActivity="com.decentphone.app.MainActivity" />

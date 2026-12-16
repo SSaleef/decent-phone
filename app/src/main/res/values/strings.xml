@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Decent Phone</string>
-    <string name="tagline">Find the apps that fill your phone with pop-ups</string>
+    <string name="tagline">Removes pop-up apps and blocks nudity</string>
     <string name="scan">Scan my phone</string>
     <string name="scanning">Checking your apps…</string>
     <string name="other_language">اردو</string>
@@ -15,7 +15,7 @@
     <string name="web_title">Pop-ups from websites</string>
     <string name="web_body">Sometimes Chrome shows the ads. Open Chrome notifications and turn off every website you do not know.</string>
     <string name="web_button">Open Chrome notifications</string>
-    <string name="limits">Decent Phone looks for warning signs. It is not an antivirus and can make mistakes. It does not check apps that came with the phone. Nothing leaves your phone.</string>
+    <string name="limits">This app can make mistakes and may miss some things. It is not an antivirus and does not check apps that came with the phone. Pictures and your app list never leave the phone. When website blocking is on, website names (not pages or messages) are checked with Cloudflare’s free family filter.</string>
     <string name="cannot_open">This screen could not be opened on your phone.</string>
     <string name="r_overlay">Can show things on top of other apps</string>
     <string name="r_fullscreen">Can open a full-screen page by itself</string>
@@ -28,4 +28,37 @@
     <string name="r_admin">Has special control that makes it hard to delete</string>
     <string name="r_adult">Its name suggests adult or dating content</string>
     <string name="r_fake">Uses the name of a famous app but is not the real one</string>
+    <string name="protect_title">Block nudity</string>
+    <string name="protect_body">Blocks bad websites and covers nudity in TikTok, Instagram, YouTube, browsers and more.</string>
+    <string name="row_sites">Bad websites</string>
+    <string name="row_screen">Reels, videos and pictures</string>
+    <string name="state_on">✓ %1$s: blocked</string>
+    <string name="state_off">✗ %1$s: not blocked yet</string>
+    <string name="turn_on">Turn on protection</string>
+    <string name="continue_setup">Finish the setup</string>
+    <string name="turn_off">Turn off protection</string>
+    <string name="protected_now">This phone is protected</string>
+    <string name="old_android">This Android version is old: websites and bad words are blocked, but pictures cannot be checked.</string>
+    <string name="private_dns">“Private DNS” is set on this phone, so some bad websites may still open. Set it to Automatic in network settings.</string>
+    <string name="pin_new">Choose a 4-digit PIN. It is needed to turn protection off.</string>
+    <string name="pin_ask">Enter your PIN</string>
+    <string name="pin_short">The PIN needs 4 digits</string>
+    <string name="pin_wrong">Wrong PIN</string>
+    <string name="ok">OK</string>
+    <string name="cancel">Cancel</string>
+    <string name="agree">I agree, continue</string>
+    <string name="disclosure_title">Allow Decent Phone to check the screen?</string>
+    <string name="disclosure">Decent Phone uses Android’s Accessibility service to read the words and look at the pictures on screen in video apps and browsers, so it can cover nudity.
+
+• It checks everything on the phone itself. Nothing is saved or sent.
+• It does not look at WhatsApp, messages or bank apps.
+
+On the next screen, tap Decent Phone and turn it on.</string>
+    <string name="restricted_help">Phone says “Restricted setting”? Tap here, then tap ⋮ at the top and “Allow restricted settings”. Then come back and try again.</string>
+    <string name="covered">Blocked
+
+Swipe up for the next video, or go back</string>
+    <string name="notification">Bad websites are blocked</string>
+    <string name="guard_description">Covers nudity and bad words in video apps and browsers. Everything is checked on this phone. It does not look at WhatsApp, messages or bank apps.</string>
+    <string name="clean_title">Clean my phone</string>
 </resources>
