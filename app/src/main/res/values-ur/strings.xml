@@ -48,16 +48,9 @@
     <string name="cancel">رہنے دیں</string>
     <string name="agree">مجھے منظور ہے، آگے بڑھیں</string>
     <string name="disclosure_title">کیا Decent Phone اسکرین چیک کر سکتی ہے؟</string>
-    <string name="disclosure">Decent Phone اینڈرائیڈ کی Accessibility سروس سے ویڈیو ایپس اور براؤزر کے الفاظ پڑھتی اور تصویریں دیکھتی ہے تاکہ ننگی چیزیں چھپا سکے۔
-
-• سب کچھ فون کے اندر ہی چیک ہوتا ہے۔ کچھ محفوظ یا بھیجا نہیں جاتا۔
-• یہ واٹس ایپ، میسج یا بینک کی ایپس نہیں دیکھتی۔
-
-اگلی اسکرین پر Decent Phone پر ٹیپ کریں اور اسے آن کریں۔</string>
+    <string name="disclosure">Decent Phone اینڈرائیڈ کی Accessibility سروس سے ویڈیو ایپس اور براؤزر کے الفاظ پڑھتی اور تصویریں دیکھتی ہے تاکہ ننگی چیزیں چھپا سکے۔\n\n• سب کچھ فون کے اندر ہی چیک ہوتا ہے۔ کچھ محفوظ یا بھیجا نہیں جاتا۔\n• یہ واٹس ایپ، میسج یا بینک کی ایپس نہیں دیکھتی۔\n\nاگلی اسکرین پر Decent Phone پر ٹیپ کریں اور اسے آن کریں۔</string>
     <string name="restricted_help">فون “Restricted setting” لکھتا ہے؟ یہاں ٹیپ کریں، پھر اوپر ⋮ اور “Allow restricted settings” دبائیں۔ پھر واپس آ کر دوبارہ کوشش کریں۔</string>
-    <string name="covered">بلاک کر دیا گیا
-
-اگلی ویڈیو کے لیے اوپر سوائپ کریں یا واپس جائیں</string>
+    <string name="covered">بلاک کر دیا گیا\n\nاگلی ویڈیو کے لیے اوپر سوائپ کریں یا واپس جائیں</string>
     <string name="notification">بری ویب سائٹس بند ہیں</string>
     <string name="guard_description">ویڈیو ایپس اور براؤزر میں ننگی چیزیں اور برے الفاظ چھپاتی ہے۔ سب کچھ اسی فون پر چیک ہوتا ہے۔ یہ واٹس ایپ، میسج یا بینک کی ایپس نہیں دیکھتی۔</string>
     <string name="clean_title">فون صاف کریں</string>

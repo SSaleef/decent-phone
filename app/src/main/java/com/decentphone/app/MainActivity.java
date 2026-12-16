@@ -43,6 +43,8 @@ public class MainActivity extends Activity {
     private Button scan;
     private boolean scanned;
     private boolean running;
+    private boolean shownSites;
+    private boolean shownScreen;
 
     @Override
     protected void attachBaseContext(Context base) {
@@ -110,8 +112,23 @@ public class MainActivity extends Activity {
         super.onResume();
         if (Prefs.wanted(this) && !FilterVpn.running) FilterVpn.start(this);
         showProtection();
-        scan.postDelayed(this::showProtection, 1200); // The services need a moment to start.
+        scan.postDelayed(watch, 500);
         if (scanned) startScan(); // Refresh after the user deletes an app.
+    }
+
+    /** The services start and stop on their own time, so keep the ticks on screen correct. */
+    private final Runnable watch = new Runnable() {
+        @Override
+        public void run() {
+            if (shownSites != sitesOn() || shownScreen != screenOn()) showProtection();
+            scan.postDelayed(this, 500);
+        }
+    };
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        scan.removeCallbacks(watch);
     }
 
     private boolean sitesOn() { return Prefs.wanted(this) && FilterVpn.running; }
@@ -121,6 +138,8 @@ public class MainActivity extends Activity {
     private void showProtection() {
         if (isDestroyed()) return;
         boolean sites = sitesOn(), screen = screenOn(), wanted = Prefs.wanted(this);
+        shownSites = sites;
+        shownScreen = screen;
         protection.removeAllViews();
         protection.addView(text(getString(R.string.protect_title), 24, INK, true));
         if (sites && screen) protection.addView(text(getString(R.string.protected_now), 20, GREEN, true));
@@ -174,7 +193,7 @@ public class MainActivity extends Activity {
         }
         if (!FilterVpn.running) FilterVpn.start(this);
         if (ScreenGuard.instance == null) askScreenCheck();
-        scan.postDelayed(this::showProtection, 1200);
+        showProtection();
     }
 
     @Override

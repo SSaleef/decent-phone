@@ -48,16 +48,9 @@
     <string name="cancel">Cancel</string>
     <string name="agree">I agree, continue</string>
     <string name="disclosure_title">Allow Decent Phone to check the screen?</string>
-    <string name="disclosure">Decent Phone uses Android’s Accessibility service to read the words and look at the pictures on screen in video apps and browsers, so it can cover nudity.
-
-• It checks everything on the phone itself. Nothing is saved or sent.
-• It does not look at WhatsApp, messages or bank apps.
-
-On the next screen, tap Decent Phone and turn it on.</string>
+    <string name="disclosure">Decent Phone uses Android’s Accessibility service to read the words and look at the pictures on screen in video apps and browsers, so it can cover nudity.\n\n• It checks everything on the phone itself. Nothing is saved or sent.\n• It does not look at WhatsApp, messages or bank apps.\n\nOn the next screen, tap Decent Phone and turn it on.</string>
     <string name="restricted_help">Phone says “Restricted setting”? Tap here, then tap ⋮ at the top and “Allow restricted settings”. Then come back and try again.</string>
-    <string name="covered">Blocked
-
-Swipe up for the next video, or go back</string>
+    <string name="covered">Blocked\n\nSwipe up for the next video, or go back</string>
     <string name="notification">Bad websites are blocked</string>
     <string name="guard_description">Covers nudity and bad words in video apps and browsers. Everything is checked on this phone. It does not look at WhatsApp, messages or bank apps.</string>
     <string name="clean_title">Clean my phone</string>

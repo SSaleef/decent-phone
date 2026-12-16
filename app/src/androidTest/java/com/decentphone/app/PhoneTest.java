@@ -80,6 +80,14 @@ public class PhoneTest {
         }
     }
 
+    @Test public void messagesKeepTheirLines() {
+        for (String lang : new String[]{"ur", "en"}) {
+            Prefs.setLanguage(app, lang);
+            assertTrue(Prefs.localised(app).getString(R.string.covered).contains("\n\n"));
+            assertTrue(Prefs.localised(app).getString(R.string.disclosure).contains("\n\n"));
+        }
+    }
+
     @Test public void scannerReadsThisPhone() {
         Scanner.Report r = new Scanner(app).scan();
         Log.i("DecentPhone", "TEST scanned " + r.checked + " apps, red " + r.red + ", yellow " + r.yellow);
