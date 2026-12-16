@@ -77,7 +77,7 @@ public class PhoneTest {
         for (String lang : new String[]{"ur", "en"}) {
             Prefs.setLanguage(app, lang);
             android.app.Activity a = inst.startActivitySync(new Intent(app, MainActivity.class)
-                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             inst.waitForIdleSync();
             inst.runOnMainSync(a::finish);
         }
@@ -200,8 +200,11 @@ public class PhoneTest {
             Thread.sleep(800);
             inst.runOnMainSync(a::finish);
         }
-        KeepOn.openBrandScreen(inst.startActivitySync(new Intent(app, MainActivity.class)
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        android.app.Activity last = inst.startActivitySync(new Intent(app, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+        KeepOn.openBrandScreen(last);
+        Thread.sleep(1000);
+        inst.runOnMainSync(last::finishAndRemoveTask);
         shell("input keyevent KEYCODE_HOME");
     }
 
