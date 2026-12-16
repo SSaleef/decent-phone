@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Decent Phone</string>
+    <string name="tagline">Find the apps that fill your phone with pop-ups</string>
+    <string name="scan">Scan my phone</string>
+    <string name="scanning">Checking your apps…</string>
+    <string name="other_language">اردو</string>
+    <string name="summary">%1$d apps checked. %2$d to delete, %3$d to check.</string>
+    <string name="all_clear">No suspicious apps found. If pop-ups continue, check website notifications below.</string>
+    <string name="scan_failed">The scan did not finish. Please try again.</string>
+    <string name="level_red">Suspicious: we suggest deleting it</string>
+    <string name="level_yellow">Check: do you know this app?</string>
+    <string name="delete">Delete this app</string>
+    <string name="settings">Open its settings</string>
+    <string name="web_title">Pop-ups from websites</string>
+    <string name="web_body">Sometimes Chrome shows the ads. Open Chrome notifications and turn off every website you do not know.</string>
+    <string name="web_button">Open Chrome notifications</string>
+    <string name="limits">Decent Phone looks for warning signs. It is not an antivirus and can make mistakes. It does not check apps that came with the phone. Nothing leaves your phone.</string>
+    <string name="cannot_open">This screen could not be opened on your phone.</string>
+    <string name="r_overlay">Can show things on top of other apps</string>
+    <string name="r_fullscreen">Can open a full-screen page by itself</string>
+    <string name="r_hidden">Hides its icon</string>
+    <string name="r_outside">Was not installed from an app store</string>
+    <string name="r_boot">Starts by itself when the phone turns on</string>
+    <string name="r_call">Can notice calls and show ads after them</string>
+    <string name="r_installer">Can ask to install other apps</string>
+    <string name="r_accessibility">Can read and control your screen</string>
+    <string name="r_admin">Has special control that makes it hard to delete</string>
+    <string name="r_adult">Its name suggests adult or dating content</string>
+    <string name="r_fake">Uses the name of a famous app but is not the real one</string>
+</resources>

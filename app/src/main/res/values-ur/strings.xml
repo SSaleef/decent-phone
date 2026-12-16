@@ -1,0 +1,31 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">Decent Phone</string>
+    <string name="tagline">وہ ایپس ڈھونڈیں جو فون پر بار بار اشتہار دکھاتی ہیں</string>
+    <string name="scan">میرا فون چیک کریں</string>
+    <string name="scanning">ایپس چیک ہو رہی ہیں…</string>
+    <string name="other_language">English</string>
+    <string name="summary">%1$d ایپس چیک ہوئیں۔ %2$d ڈیلیٹ کرنے والی، %3$d دیکھنے والی۔</string>
+    <string name="all_clear">کوئی مشکوک ایپ نہیں ملی۔ اگر اشتہار پھر بھی آئیں تو نیچے ویب سائٹ کے نوٹیفکیشن چیک کریں۔</string>
+    <string name="scan_failed">چیک مکمل نہیں ہوا۔ دوبارہ کوشش کریں۔</string>
+    <string name="level_red">مشکوک: اسے ڈیلیٹ کرنا بہتر ہے</string>
+    <string name="level_yellow">دیکھیں: کیا آپ اس ایپ کو جانتے ہیں؟</string>
+    <string name="delete">یہ ایپ ڈیلیٹ کریں</string>
+    <string name="settings">اس کی سیٹنگز کھولیں</string>
+    <string name="web_title">ویب سائٹس کے اشتہار</string>
+    <string name="web_body">کبھی اشتہار کروم سے آتے ہیں۔ کروم کے نوٹیفکیشن کھولیں اور ہر انجان ویب سائٹ کو بند کر دیں۔</string>
+    <string name="web_button">کروم کے نوٹیفکیشن کھولیں</string>
+    <string name="limits">Decent Phone خطرے کی نشانیاں دیکھتی ہے۔ یہ اینٹی وائرس نہیں اور غلطی کر سکتی ہے۔ فون کے ساتھ آنے والی ایپس چیک نہیں ہوتیں۔ آپ کی کوئی چیز فون سے باہر نہیں جاتی۔</string>
+    <string name="cannot_open">یہ اسکرین آپ کے فون پر نہیں کھل سکی۔</string>
+    <string name="r_overlay">دوسری ایپس کے اوپر چیزیں دکھا سکتی ہے</string>
+    <string name="r_fullscreen">خود سے پوری اسکرین پر کھل سکتی ہے</string>
+    <string name="r_hidden">اپنا آئیکن چھپاتی ہے</string>
+    <string name="r_outside">کسی ایپ اسٹور سے انسٹال نہیں ہوئی</string>
+    <string name="r_boot">فون آن ہوتے ہی خود چل جاتی ہے</string>
+    <string name="r_call">کال کا پتا چلا کر بعد میں اشتہار دکھا سکتی ہے</string>
+    <string name="r_installer">دوسری ایپس انسٹال کرنے کا کہہ سکتی ہے</string>
+    <string name="r_accessibility">آپ کی اسکرین پڑھ اور چلا سکتی ہے</string>
+    <string name="r_admin">اس کے پاس خاص کنٹرول ہے، ڈیلیٹ کرنا مشکل ہو سکتا ہے</string>
+    <string name="r_adult">نام سے بالغوں یا ڈیٹنگ والی ایپ لگتی ہے</string>
+    <string name="r_fake">مشہور ایپ کا نام استعمال کرتی ہے مگر اصلی نہیں</string>
+</resources>
