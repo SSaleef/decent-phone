@@ -43,6 +43,7 @@ public class FilterVpn extends VpnService {
 
     private volatile ParcelFileDescriptor tunnel;
     private Thread reader;
+    private int lastStart;
     private ThreadPoolExecutor lookups;
 
     /** Returns false if the user has not yet allowed the filter. */
@@ -59,12 +60,13 @@ public class FilterVpn extends VpnService {
 
     @Override
     public int onStartCommand(Intent intent, int flags, int startId) {
+        lastStart = startId;
         if (intent != null && "stop".equals(intent.getAction())) {
             shutDown();
             return START_NOT_STICKY;
         }
         showNotification();
-        if (tunnel == null && !open()) {
+        if (!Prefs.wanted(this) || tunnel == null && !open()) {
             shutDown();
             return START_NOT_STICKY;
         }
@@ -203,7 +205,9 @@ public class FilterVpn extends VpnService {
         if (lookups != null) lookups.shutdownNow();
         if (fd != null) try { fd.close(); } catch (IOException ignored) { }
         stopForeground(true);
-        stopSelf();
+        // With the id, Android keeps the service if a newer "start" is already on its way.
+        // Without it, switching off and on quickly crashes the app.
+        stopSelf(lastStart);
     }
 
     @Override

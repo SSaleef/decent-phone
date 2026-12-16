@@ -269,6 +269,25 @@ public class PhoneTest {
         await("filter off", 10, () -> !FilterVpn.running);
     }
 
+    @Test public void switchingQuicklyDoesNotCrash() throws Exception {
+        shell("appops set " + app.getPackageName() + " ACTIVATE_VPN allow");
+        for (int i = 0; i < 15; i++) {
+            Prefs.setWanted(app, true);
+            FilterVpn.start(app);
+            FilterVpn.start(app);
+            if (i % 2 == 0) await("filter on", 10, () -> FilterVpn.running);
+            Prefs.setWanted(app, false);
+            FilterVpn.stop(app);
+            if (i % 3 == 0) Thread.sleep(150);
+        }
+        await("filter off", 10, () -> !FilterVpn.running);
+        Prefs.setWanted(app, true);
+        FilterVpn.start(app);
+        await("filter on again", 10, () -> FilterVpn.running);
+        Thread.sleep(12000); // Android reports a missed start only after about ten seconds.
+        assertTrue(FilterVpn.running);
+    }
+
     private void guardOn() throws Exception {
         Prefs.setWanted(app, true);
         shell("settings put secure enabled_accessibility_services "
