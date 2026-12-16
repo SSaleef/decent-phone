@@ -152,6 +152,55 @@ public class PhoneTest {
         });
     }
 
+    private static void collect(android.view.View v, java.util.List<String> out) {
+        if (v instanceof android.widget.TextView) out.add(((android.widget.TextView) v).getText().toString());
+        if (v instanceof android.view.ViewGroup) {
+            android.view.ViewGroup g = (android.view.ViewGroup) v;
+            for (int i = 0; i < g.getChildCount(); i++) collect(g.getChildAt(i), out);
+        }
+    }
+
+    /** Runs a private step of the main screen on its own thread, as a tap would. */
+    private void tap(android.app.Activity a, String method) throws Exception {
+        java.lang.reflect.Method m = MainActivity.class.getDeclaredMethod(method);
+        m.setAccessible(true);
+        Throwable[] problem = new Throwable[1];
+        inst.runOnMainSync(() -> { try { m.invoke(a); } catch (Throwable t) { problem[0] = t; } });
+        if (problem[0] != null) throw new AssertionError(method, problem[0]);
+        inst.waitForIdleSync();
+    }
+
+    @Test public void everyNewButtonWorksInBothLanguages() throws Exception {
+        shell("appops set " + app.getPackageName() + " GET_USAGE_STATS allow");
+        shell("appops set " + app.getPackageName() + " ACTIVATE_VPN allow");
+        Prefs.setPin(app, "4821");
+        guardOn();
+        FilterVpn.start(app);
+        await("filter on", 10, () -> FilterVpn.running);
+        showTestScreen("Pop-up");
+        Thread.sleep(1500);
+        for (String lang : new String[]{"ur", "en"}) {
+            Prefs.setLanguage(app, lang);
+            android.app.Activity a = inst.startActivitySync(new Intent(app, MainActivity.class)
+                    .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            tap(a, "findPopup");
+            java.util.List<String> texts = new java.util.ArrayList<>();
+            inst.runOnMainSync(() -> collect(a.getWindow().getDecorView(), texts));
+            String all = texts.toString();
+            assertTrue(all, all.contains("com.decentphone.app.test"));
+            assertTrue(all, all.contains(a.getString(R.string.protected_now)));
+            assertTrue(all, all.contains(a.getString(R.string.keep_title)));
+            tap(a, "speak");
+            tap(a, "chooseLocked");
+            tap(a, "askScreenCheck");
+            Thread.sleep(800);
+            inst.runOnMainSync(a::finish);
+        }
+        KeepOn.openBrandScreen(inst.startActivitySync(new Intent(app, MainActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)));
+        shell("input keyevent KEYCODE_HOME");
+    }
+
     @Test public void brands() {
         assertEquals(KeepOn.Brand.XIAOMI, KeepOn.brand("Xiaomi Redmi"));
         assertEquals(KeepOn.Brand.TRANSSION, KeepOn.brand("INFINIX MOBILITY LIMITED Infinix"));
