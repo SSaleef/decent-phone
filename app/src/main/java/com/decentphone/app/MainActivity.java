@@ -166,11 +166,27 @@ public class MainActivity extends Activity {
                     Uri.fromParts("package", getPackageName(), null))));
             protection.addView(help, spaced());
         }
+        if (wanted && Build.VERSION.SDK_INT >= 30) {
+            boolean strict = Prefs.strict(this);
+            protection.addView(text(getString(R.string.strict_title), 19, INK, true), spaced());
+            protection.addView(text(getString(strict ? R.string.strict_is_on : R.string.strict_is_off), 16, INK, false));
+            Button change = button(strict ? R.string.strict_allow : R.string.strict_cover, PAGE, GREEN);
+            change.setOnClickListener(v -> {
+                // Making protection weaker needs the PIN; making it stronger does not.
+                if (strict) askPin(false, () -> setStrict(false)); else setStrict(true);
+            });
+            protection.addView(change, spaced());
+        }
         if (wanted) {
             Button off = button(R.string.turn_off, PAGE, RED);
-            off.setOnClickListener(v -> askPin(false));
+            off.setOnClickListener(v -> askPin(false, this::turnOff));
             protection.addView(off, spaced());
         }
+    }
+
+    private void setStrict(boolean on) {
+        Prefs.setStrict(this, on);
+        showProtection();
     }
 
     private void row(boolean on, int name) {
@@ -180,7 +196,7 @@ public class MainActivity extends Activity {
 
     /** Each tap moves to the next missing step: PIN, website filter, screen check. */
     private void turnOn() {
-        if (!Prefs.hasPin(this)) { askPin(true); return; }
+        if (!Prefs.hasPin(this)) { askPin(true, this::turnOn); return; }
         Prefs.setWanted(this, true);
         Intent ask = VpnService.prepare(this);
         if (ask != null) {
@@ -212,7 +228,7 @@ public class MainActivity extends Activity {
                 .show();
     }
 
-    private void askPin(boolean create) {
+    private void askPin(boolean create, Runnable then) {
         EditText box = new EditText(this);
         box.setInputType(InputType.TYPE_CLASS_NUMBER | InputType.TYPE_NUMBER_VARIATION_PASSWORD);
         box.setFilters(new InputFilter[]{new InputFilter.LengthFilter(4)});
@@ -225,12 +241,12 @@ public class MainActivity extends Activity {
                     String pin = box.getText().toString();
                     if (create && pin.length() < 4) {
                         Toast.makeText(this, R.string.pin_short, Toast.LENGTH_LONG).show();
-                        askPin(true);
+                        askPin(true, then);
                     } else if (create) {
                         Prefs.setPin(this, pin);
-                        turnOn();
+                        then.run();
                     } else if (Prefs.checkPin(this, pin)) {
-                        turnOff();
+                        then.run();
                     } else {
                         Toast.makeText(this, R.string.pin_wrong, Toast.LENGTH_LONG).show();
                     }

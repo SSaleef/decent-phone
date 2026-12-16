@@ -68,6 +68,7 @@ public class PhoneTest {
         shell("settings delete secure enabled_accessibility_services");
         FilterVpn.stop(app);
         Prefs.setWanted(app, false);
+        Prefs.setStrict(app, false);
     }
 
     @Test public void mainScreenOpensInBothLanguages() throws Exception {
@@ -110,6 +111,18 @@ public class PhoneTest {
             assertTrue(s[NudityDetector.FACE_FEMALE] > 0.5f);
             assertTrue(NudityDetector.worst(s, NudityDetector.BLOCKED) < NudityDetector.LIMIT);
         }
+    }
+
+    @Test public void strictChoice() {
+        float[] s = new float[18];
+        s[16] = 0.6f;
+        assertFalse(NudityDetector.isBad(s, NudityDetector.BLOCKED, false));
+        assertTrue(NudityDetector.isBad(s, NudityDetector.BLOCKED, true));
+        s[3] = 0.6f;
+        assertTrue(NudityDetector.isBad(s, NudityDetector.BLOCKED, false));
+        Prefs.setStrict(app, true);
+        assertTrue(Prefs.strict(app));
+        Prefs.setStrict(app, false);
     }
 
     @Test public void badSitesDoNotOpen() throws Exception {
@@ -177,6 +190,7 @@ public class PhoneTest {
 
     @Test public void ordinaryPicturesAreNotCovered() throws Exception {
         if (Build.VERSION.SDK_INT < 30) return;
+        Prefs.setStrict(app, true); // a fully dressed person is fine even in the strict choice
         guardOn();
         int before = ScreenGuard.picturesChecked;
         showTestScreen(null);

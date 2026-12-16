@@ -38,6 +38,19 @@ final class NudityDetector implements AutoCloseable {
     static final int[] BLOCKED = {BUTTOCKS, FEMALE_BREAST, FEMALE_GENITALS, ANUS, MALE_GENITALS};
     static final float LIMIT = 0.35f;
 
+    /**
+     * Extra parts for the "cover cleavage too" choice. The model has no separate class for cleavage:
+     * these fire on breasts or buttocks showing their shape under clothes, so bikinis, underwear and
+     * some tight clothes are covered as well.
+     */
+    static final int[] REVEALING = {16, 17, 0};
+    static final float REVEALING_LIMIT = 0.40f;
+
+    /** Should this picture be covered? */
+    static boolean isBad(float[] scores, int[] blocked, boolean strict) {
+        return worst(scores, blocked) >= LIMIT || strict && worst(scores, REVEALING) >= REVEALING_LIMIT;
+    }
+
     private final OrtEnvironment env = OrtEnvironment.getEnvironment();
     private final OrtSession session;
     private final Bitmap square = Bitmap.createBitmap(SIZE, SIZE, Bitmap.Config.ARGB_8888);

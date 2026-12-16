@@ -12,6 +12,7 @@ A free Android app for families in Pakistan. It finds the apps that fill a phone
 
 - *Bad websites:* adult, dating and scam sites do not open in any app. Google and YouTube stay in their safer modes.
 - *Reels, videos and pictures:* in video apps and browsers, the screen is covered and muted when uncovered private parts or phrases such as "click here to meet" appear. Picture checks need Android 11 or newer.
+- *Optional:* cover cleavage and revealing clothes too. This also covers bikinis and some tight clothes.
 - A PIN is needed to turn protection off inside the app.
 
 ## What it cannot do
@@ -30,6 +31,8 @@ A free Android app for families in Pakistan. It finds the apps that fill a phone
 ## Get the test app
 
 Open the **Actions** tab, pick the latest green run on `main`, and download `decent-phone-test-app`.
+
+No Android phone? Install Android Studio, start a virtual phone, and drag the `.apk` from `decent-phone-for-laptop-emulator` onto it. On a Mac with an Apple chip, use `decent-phone-test-app` instead.
 
 ## Where things are
 

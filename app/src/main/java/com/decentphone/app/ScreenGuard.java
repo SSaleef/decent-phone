@@ -163,9 +163,9 @@ public class ScreenGuard extends AccessibilityService {
     private void judge(Bitmap picture) {
         if (!ticking || detector == null) return; // The user has already left the app.
         try {
-            float score = NudityDetector.worst(detector.scan(picture), blockedClasses);
+            boolean bad = NudityDetector.isBad(detector.scan(picture), blockedClasses, Prefs.strict(this));
             picturesChecked++;
-            if (score >= NudityDetector.LIMIT) {
+            if (bad) {
                 cleanInARow = 0;
                 badPicture = true;
             } else if (badPicture && ++cleanInARow >= 2) {

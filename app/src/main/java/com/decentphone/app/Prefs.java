@@ -35,6 +35,11 @@ final class Prefs {
 
     static void setWanted(Context c, boolean on) { p(c).edit().putBoolean("on", on).apply(); }
 
+    /** Also cover cleavage and revealing clothes. */
+    static boolean strict(Context c) { return p(c).getBoolean("strict", false); }
+
+    static void setStrict(Context c, boolean on) { p(c).edit().putBoolean("strict", on).apply(); }
+
     static boolean hasPin(Context c) { return p(c).contains("pin"); }
 
     static void setPin(Context c, String pin) {

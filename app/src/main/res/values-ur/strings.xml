@@ -54,4 +54,9 @@
     <string name="notification">بری ویب سائٹس بند ہیں</string>
     <string name="guard_description">ویڈیو ایپس اور براؤزر میں ننگی چیزیں اور برے الفاظ چھپاتی ہے۔ سب کچھ اسی فون پر چیک ہوتا ہے۔ یہ واٹس ایپ، میسج یا بینک کی ایپس نہیں دیکھتی۔</string>
     <string name="clean_title">فون صاف کریں</string>
+    <string name="strict_title">گہرے گلے اور نامناسب کپڑے</string>
+    <string name="strict_is_on">چھپائے جا رہے ہیں۔ بکنی اور کچھ تنگ کپڑے بھی چھپ جائیں گے۔</string>
+    <string name="strict_is_off">اجازت ہے۔ صرف ننگا پن چھپایا جاتا ہے۔</string>
+    <string name="strict_cover">انہیں بھی چھپائیں</string>
+    <string name="strict_allow">ان کی اجازت دیں</string>
 </resources>

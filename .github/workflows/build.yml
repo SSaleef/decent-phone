@@ -20,6 +20,13 @@ jobs:
           name: decent-phone-test-app
           path: app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Build for a virtual phone on a laptop
+        run: gradle assembleDebug -Pemulator
+      - uses: actions/upload-artifact@v4
+        with:
+          name: decent-phone-for-laptop-emulator
+          path: app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
   virtual-phone:
     runs-on: ubuntu-latest
     timeout-minutes: 40

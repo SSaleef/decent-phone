@@ -54,4 +54,9 @@
     <string name="notification">Bad websites are blocked</string>
     <string name="guard_description">Covers nudity and bad words in video apps and browsers. Everything is checked on this phone. It does not look at WhatsApp, messages or bank apps.</string>
     <string name="clean_title">Clean my phone</string>
+    <string name="strict_title">Cleavage and revealing clothes</string>
+    <string name="strict_is_on">Covered. Bikinis and some tight clothes are covered too.</string>
+    <string name="strict_is_off">Allowed. Only nudity is covered.</string>
+    <string name="strict_cover">Cover these too</string>
+    <string name="strict_allow">Allow these</string>
 </resources>
