@@ -316,8 +316,32 @@ public class MainActivity extends Activity {
                     .setNegativeButton(R.string.cancel, null).show();
             return;
         }
+        // Android can report the newest app a few seconds late, so look again for a short while.
+        scan.removeCallbacks(lookAgain);
+        looksLeft = 10;
+        shownPopups = null;
+        lookAgain.run();
+    }
+
+    private int looksLeft;
+    private String shownPopups;
+    private final Runnable lookAgain = new Runnable() {
+        @Override
+        public void run() {
+            if (isDestroyed()) return;
+            List<Recent.Item> items = Recent.list(MainActivity.this);
+            StringBuilder key = new StringBuilder();
+            for (Recent.Item i : items) key.append(i.packageName).append(i.time);
+            if (!key.toString().equals(shownPopups)) {
+                shownPopups = key.toString();
+                showPopups(items);
+            }
+            if (--looksLeft > 0) scan.postDelayed(this, 2000);
+        }
+    };
+
+    private void showPopups(List<Recent.Item> items) {
         popups.removeAllViews();
-        List<Recent.Item> items = Recent.list(this);
         popups.addView(text(getString(items.isEmpty() ? R.string.popup_none : R.string.popup_found), 17, INK, true));
         for (Recent.Item i : items) {
             LinearLayout head = new LinearLayout(this);

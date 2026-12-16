@@ -185,7 +185,11 @@ public class PhoneTest {
                     .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
             tap(a, "findPopup");
             java.util.List<String> texts = new java.util.ArrayList<>();
-            inst.runOnMainSync(() -> collect(a.getWindow().getDecorView(), texts));
+            await("pop-up app listed", 18, () -> {
+                texts.clear();
+                inst.runOnMainSync(() -> collect(a.getWindow().getDecorView(), texts));
+                return texts.toString().contains("com.decentphone.app.test");
+            });
             String all = texts.toString();
             assertTrue(all, all.contains("com.decentphone.app.test"));
             assertTrue(all, all.contains(a.getString(R.string.protected_now)));
