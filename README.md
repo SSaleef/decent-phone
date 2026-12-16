@@ -1,33 +1,52 @@
 # Decent Phone
 
-A free Android app that helps families in Pakistan find the apps that fill a phone with pop-up ads.
+A free Android app for families in Pakistan. It finds the apps that fill a phone with pop-up ads, and blocks nudity. The screens are in Urdu and English.
 
-**Status: early test version.** Part 2, the nudity blocker, is planned and not in this version.
+**Status: early test version.**
 
 ## What it does
 
-1. Checks every app the user installed for warning signs, such as drawing over other apps, a hidden icon, a fake name, or watching calls.
-2. Marks each one as suspicious or worth checking, and says why in Urdu or English.
-3. Opens Android's own uninstall screen. Android always asks the user to confirm.
+**Clean my phone.** Checks every app the user installed for warning signs, such as drawing over other apps, a hidden icon, a fake name, or watching calls. It explains each one and opens Android's uninstall screen.
 
-## What it does not do
+**Block nudity.**
 
-- It is not an antivirus. It looks at behaviour signs, so it can miss bad apps or flag good ones.
-- It does not check apps that came with the phone.
-- It has no internet permission, so it cannot send anything anywhere.
+- *Bad websites:* adult, dating and scam sites do not open in any app. Google and YouTube stay in their safer modes.
+- *Reels, videos and pictures:* in video apps and browsers, the screen is covered and muted when uncovered private parts or phrases such as "click here to meet" appear. Picture checks need Android 11 or newer.
+- A PIN is needed to turn protection off inside the app.
+
+## What it cannot do
+
+- It makes mistakes. Some nudity can show for a moment or be missed, and some normal content can be covered.
+- It is not an antivirus, and it does not check apps that came with the phone.
+- Someone with the phone's own settings can still turn it off or uninstall it.
+- A phone with its own "Private DNS" address, or another VPN, bypasses the website filter.
+
+## Privacy
+
+- Pictures, screen text and the app list stay on the phone. Nothing is saved or uploaded.
+- Only the apps listed in `res/xml/screen_guard.xml` are looked at. WhatsApp, messages and bank apps are not on the list.
+- With website blocking on, website names (not pages or messages) go to Cloudflare's family DNS, 1.1.1.3.
 
 ## Get the test app
 
-Open the **Actions** tab, pick the latest green run, and download `decent-phone-test-app`.
+Open the **Actions** tab, pick the latest green run on `main`, and download `decent-phone-test-app`.
 
 ## Where things are
 
-- `RiskScorer.java`: the rules and points. Start here to improve detection.
-- `Scanner.java`: reads the installed apps.
-- `MainActivity.java`: the screen.
-- `res/values` and `res/values-ur`: English and Urdu text.
+- `RiskScorer.java`: scanner rules and points.
+- `Words.java`, `Domains.java`: blocked phrases and websites.
+- `FilterVpn.java`, `Dns.java`: website filter.
+- `ScreenGuard.java`, `NudityDetector.java`: screen check, picture model and cover.
+- `MainActivity.java`: the screen. Text is in `res/values` and `res/values-ur`.
+- `app/src/androidTest`: tests that run on a virtual phone for every change.
 
 Never commit signing keys to this repository.
+
+## Other people's work
+
+- Picture model: `320n.onnx` from [NudeNet](https://github.com/notAI-tech/NudeNet) 3.4.2, based on Ultralytics YOLOv8n. The Python package is labelled MIT; Ultralytics publishes YOLOv8 under AGPL-3.0. Check both before using the model in a closed-source product.
+- [ONNX Runtime](https://onnxruntime.ai), MIT.
+- Test photo of astronaut Eileen Collins: NASA, public domain.
 
 ## Licence and name
 
