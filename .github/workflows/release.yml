@@ -23,7 +23,20 @@ jobs:
         uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
       - if: steps.v.outputs.new == 'yes'
-        run: gradle testDebugUnitTest assembleDebug && cp app/build/outputs/apk/debug/app-debug.apk decent-phone.apk
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/key.jks"
+            export KEYSTORE_FILE="$RUNNER_TEMP/key.jks"
+            gradle testReleaseUnitTest assembleRelease
+            cp app/build/outputs/apk/release/app-release.apk decent-phone.apk
+          else
+            echo "::warning::No signing key secrets: using a test key"
+            gradle testDebugUnitTest assembleDebug
+            cp app/build/outputs/apk/debug/app-debug.apk decent-phone.apk
+          fi
       - if: steps.v.outputs.new == 'yes'
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |

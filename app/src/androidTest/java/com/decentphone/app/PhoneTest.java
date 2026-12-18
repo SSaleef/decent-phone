@@ -71,6 +71,11 @@ public class PhoneTest {
         Prefs.setStrict(app, false);
         Prefs.setLocked(app, new java.util.HashSet<>());
         Prefs.setGuardSeen(app, false);
+        Prefs.setDailyLimit(app, 0);
+        Prefs.setBedtime(app, false);
+        Guarded.testSettings = new java.util.HashSet<>();
+        Guarded.testVideo = new java.util.HashSet<>();
+        ScreenGuard.settingsOpenUntil = 0;
     }
 
     @Test public void mainScreenOpensInBothLanguages() throws Exception {
@@ -129,6 +134,43 @@ public class PhoneTest {
         showTestScreen("Cricket highlights");
         Thread.sleep(2000);
         assertFalse(covering());
+    }
+
+    @Test public void settingsCannotRemoveTheApp() throws Exception {
+        Guarded.testSettings = java.util.Collections.singleton(app.getPackageName() + ".test");
+        guardOn();
+        ScreenGuard.instance.applyLocks();
+        showTestScreen("Decent Phone - Uninstall");
+        await("settings locked", 10, () -> ScreenGuard.instance.isLocking());
+        shell("input keyevent KEYCODE_HOME");
+        await("unlocked at home", 10, () -> !covering());
+        ScreenGuard.settingsOpenUntil = System.currentTimeMillis() + 60_000;
+        showTestScreen("Decent Phone - Uninstall");
+        Thread.sleep(2500);
+        assertFalse("PIN pass lets settings open", covering());
+    }
+
+    @Test public void dailyTimeLimit() throws Exception {
+        Guarded.testVideo = java.util.Collections.singleton(app.getPackageName() + ".test");
+        Prefs.setDailyLimit(app, 30);
+        Prefs.setUsedToday(app, 29 * 60_000L + 57_000L);
+        guardOn();
+        ScreenGuard.instance.reloadTime();
+        showTestScreen("Cricket highlights");
+        await("time up", 20, () -> ScreenGuard.instance.isLocking());
+        assertTrue(Prefs.usedToday(app) >= 29 * 60_000L);
+    }
+
+    @Test public void suspiciousNewAppIsLocked() throws Exception {
+        assertTrue(Updates.newer("9.9", BuildConfig.VERSION_NAME));
+        Prefs.setWanted(app, true);
+        // The test app itself is not suspicious, so nothing is locked.
+        FilterVpn f = new FilterVpn();
+        java.lang.reflect.Method attach = android.content.ContextWrapper.class.getDeclaredMethod("attachBaseContext", Context.class);
+        attach.setAccessible(true);
+        attach.invoke(f, app);
+        f.checkNewApp(app.getPackageName() + ".test");
+        assertFalse(Prefs.locked(app).contains(app.getPackageName() + ".test"));
     }
 
     @Test public void swearsFollowTheChoice() throws Exception {

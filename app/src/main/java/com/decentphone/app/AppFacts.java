@@ -14,4 +14,5 @@ final class AppFacts {
     boolean installsApps;
     boolean accessibilityOn;
     boolean deviceAdmin;
+    boolean vpn;
 }

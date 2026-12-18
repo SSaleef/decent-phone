@@ -60,10 +60,34 @@ final class Scanner {
         Set<String> admins = adminPackages();
         Report report = new Report();
 
+        Set<String> vpns = vpnPackages();
         for (PackageInfo p : pm.getInstalledPackages(PackageManager.GET_PERMISSIONS)) {
+            Item item = check(p, accessibility, admins, vpns);
+            if (item == null) continue;
+            report.checked++;
+            if (item.result.level == RiskScorer.Level.GREEN) continue;
+            if (item.result.level == RiskScorer.Level.RED) report.red++; else report.yellow++;
+            report.flagged.add(item);
+        }
+        report.flagged.sort((a, b) -> Integer.compare(b.result.score, a.result.score));
+        return report;
+    }
+
+    /** One newly installed app, or null if it is gone or came with the phone. */
+    Item checkOne(String pkg) {
+        try {
+            return check(pm.getPackageInfo(pkg, PackageManager.GET_PERMISSIONS), accessibilityPackages(),
+                    adminPackages(), vpnPackages());
+        } catch (PackageManager.NameNotFoundException e) {
+            return null;
+        }
+    }
+
+    private Item check(PackageInfo p, Set<String> accessibility, Set<String> admins, Set<String> vpns) {
+        {
             ApplicationInfo app = p.applicationInfo;
-            if (app == null || p.packageName.equals(context.getPackageName())) continue;
-            if ((app.flags & ApplicationInfo.FLAG_SYSTEM) != 0) continue;
+            if (app == null || p.packageName.equals(context.getPackageName())) return null;
+            if ((app.flags & ApplicationInfo.FLAG_SYSTEM) != 0) return null;
 
             AppFacts f = new AppFacts();
             f.packageName = p.packageName;
@@ -81,15 +105,18 @@ final class Scanner {
             f.installsApps = asked.contains("android.permission.REQUEST_INSTALL_PACKAGES");
             f.accessibilityOn = accessibility.contains(p.packageName);
             f.deviceAdmin = admins.contains(p.packageName);
-
-            report.checked++;
-            RiskScorer.Result r = RiskScorer.score(f);
-            if (r.level == RiskScorer.Level.GREEN) continue;
-            if (r.level == RiskScorer.Level.RED) report.red++; else report.yellow++;
-            report.flagged.add(new Item(p.packageName, f.label, pm.getApplicationIcon(app), r));
+            f.vpn = vpns.contains(p.packageName);
+            return new Item(p.packageName, f.label, pm.getApplicationIcon(app), RiskScorer.score(f));
         }
-        report.flagged.sort((a, b) -> Integer.compare(b.result.score, a.result.score));
-        return report;
+    }
+
+    /** Apps that can run their own VPN, which would switch off our website blocking. */
+    private Set<String> vpnPackages() {
+        Set<String> out = new HashSet<>();
+        for (android.content.pm.ResolveInfo r : pm.queryIntentServices(new android.content.Intent("android.net.VpnService"), 0)) {
+            out.add(r.serviceInfo.packageName);
+        }
+        return out;
     }
 
     private String installer(String pkg) {

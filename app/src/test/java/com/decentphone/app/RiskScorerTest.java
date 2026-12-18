@@ -57,6 +57,12 @@ public class RiskScorerTest {
         assertEquals(RiskScorer.Level.YELLOW, level(f));
     }
 
+    @Test public void vpnAppFromLinkIsFlagged() {
+        AppFacts f = app("Free VPN", "com.free.vpn", false);
+        f.vpn = true;
+        assertEquals(RiskScorer.Level.YELLOW, level(f));
+    }
+
     @Test public void adultNamesUseWholeWords() {
         assertTrue(RiskScorer.isAdult(app("Meet Girls - Live", "a.b", true)));
         assertTrue(RiskScorer.isAdult(app("Puzzle", "com.sex.puzzle", true)));

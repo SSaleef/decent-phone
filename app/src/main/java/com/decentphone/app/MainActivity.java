@@ -60,6 +60,7 @@ public class MainActivity extends Activity {
     private boolean shownSites;
     private TextToSpeech voice;
     private LinearLayout popups;
+    private LinearLayout update;
     private boolean shownScreen;
 
     @Override
@@ -83,6 +84,9 @@ public class MainActivity extends Activity {
         page.addView(text(getString(R.string.app_name), 34, GREEN, true));
         page.addView(text(getString(R.string.tagline), 19, INK, false));
 
+        update = card();
+        update.setVisibility(View.GONE);
+        page.addView(update, spaced());
         protection = card();
         page.addView(protection, spaced());
 
@@ -138,6 +142,8 @@ public class MainActivity extends Activity {
         super.onResume();
         visible = true;
         if (Prefs.wanted(this) && !FilterVpn.running) FilterVpn.start(this);
+        Updates.checkIfDue(this);
+        showUpdate();
         showProtection();
         scan.postDelayed(watch, 500);
         if (scanned) startScan(); // Refresh after the user deletes an app.
@@ -194,9 +200,14 @@ public class MainActivity extends Activity {
         if (wanted && !screen && Build.VERSION.SDK_INT >= 33) {
             Button help = button(R.string.restricted_help, PAGE, AMBER);
             help.setTextSize(16);
-            help.setOnClickListener(v -> open(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+            help.setOnClickListener(v -> openSettingsFor3Minutes(new Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
                     Uri.fromParts("package", getPackageName(), null))));
             protection.addView(help, spaced());
+        }
+        if (sites && screen) {
+            protection.addView(text(getString(R.string.week_title), 19, INK, true), spaced());
+            protection.addView(text(getString(R.string.week_body, Prefs.weekCount(this, "covered"),
+                    Prefs.weekCount(this, "sites")), 16, INK, false));
         }
         if (sites && screen) showKeepOn();
         if (wanted) {
@@ -205,6 +216,26 @@ public class MainActivity extends Activity {
                     swears ? R.string.strict_allow : R.string.strict_cover, () -> {
                 if (swears) askPin(false, () -> setSwears(false)); else setSwears(true);
             });
+            int limit = Prefs.dailyLimit(this);
+            protection.addView(text(getString(R.string.time_title), 19, INK, true), spaced());
+            protection.addView(text(limit == 0 ? getString(R.string.time_off)
+                    : getString(R.string.time_on, limit, (int) (Prefs.usedToday(this) / 60_000)), 16, INK, false));
+            Button time = button(R.string.time_change, PAGE, GREEN);
+            time.setOnClickListener(v -> askPin(false, this::chooseLimit));
+            protection.addView(time, spaced());
+            boolean night = Prefs.bedtime(this);
+            choice(R.string.bedtime_title, night ? R.string.bedtime_on : R.string.bedtime_off,
+                    night ? R.string.strict_allow : R.string.strict_cover, () -> {
+                if (night) askPin(false, () -> setBedtime(false)); else setBedtime(true);
+            });
+            protection.addView(text(getString(R.string.settings_pass_title), 19, INK, true), spaced());
+            protection.addView(text(getString(R.string.settings_pass_body), 16, INK, false));
+            Button pass = button(R.string.settings_pass, PAGE, GREEN);
+            pass.setOnClickListener(v -> askPin(false, () -> {
+                ScreenGuard.settingsOpenUntil = System.currentTimeMillis() + 5 * 60_000L;
+                Toast.makeText(this, R.string.settings_pass_on, Toast.LENGTH_LONG).show();
+            }));
+            protection.addView(pass, spaced());
             int n = Prefs.locked(this).size();
             choice(R.string.lock_title, n == 0 ? R.string.lock_none : R.string.lock_some, R.string.lock_button,
                     () -> askPin(false, this::chooseLocked));
@@ -255,7 +286,10 @@ public class MainActivity extends Activity {
         } else {
             protection.addView(text(getString(brand), 17, INK, false));
             Button b = button(R.string.keep_open, GREEN, Color.WHITE);
-            b.setOnClickListener(v -> KeepOn.openBrandScreen(this));
+            b.setOnClickListener(v -> {
+                ScreenGuard.settingsOpenUntil = System.currentTimeMillis() + 3 * 60_000L;
+                KeepOn.openBrandScreen(this);
+            });
             protection.addView(b, spaced());
             Button done = button(R.string.keep_done, PAGE, GREEN);
             done.setOnClickListener(v -> { Prefs.setBrandDone(this); showProtection(); });
@@ -274,6 +308,37 @@ public class MainActivity extends Activity {
         showProtection();
     }
 
+    private void showUpdate() {
+        String latest = Prefs.latest(this);
+        update.removeAllViews();
+        boolean show = Updates.newer(latest, BuildConfig.VERSION_NAME);
+        update.setVisibility(show ? View.VISIBLE : View.GONE);
+        if (!show) return;
+        update.addView(text(getString(R.string.update_title), 19, GREEN, true));
+        update.addView(text(getString(R.string.update_body, latest), 16, INK, false));
+        Button b = button(R.string.update_button, GREEN, Color.WHITE);
+        b.setOnClickListener(v -> open(new Intent(Intent.ACTION_VIEW, Uri.parse(Updates.DOWNLOAD))));
+        update.addView(b, spaced());
+    }
+
+    private void chooseLimit() {
+        int[] minutes = {0, 30, 60, 90, 120, 180};
+        String[] names = new String[minutes.length];
+        for (int i = 0; i < minutes.length; i++) {
+            names[i] = minutes[i] == 0 ? getString(R.string.time_off) : getString(R.string.time_minutes, minutes[i]);
+        }
+        new AlertDialog.Builder(this).setTitle(R.string.time_title).setItems(names, (d, i) -> {
+            Prefs.setDailyLimit(this, minutes[i]);
+            if (ScreenGuard.instance != null) ScreenGuard.instance.reloadTime();
+            showProtection();
+        }).setNegativeButton(R.string.cancel, null).show();
+    }
+
+    private void setBedtime(boolean on) {
+        Prefs.setBedtime(this, on);
+        showProtection();
+    }
+
     private void setSwears(boolean on) {
         Prefs.setSwears(this, on);
         showProtection();
@@ -282,7 +347,7 @@ public class MainActivity extends Activity {
     /** Every app with an icon, except the ones a phone is unusable or unsafe without. */
     private void chooseLocked() {
         PackageManager pm = getPackageManager();
-        Set<String> skip = new HashSet<>(Arrays.asList(getPackageName(), "com.android.settings", "com.android.vending",
+        Set<String> skip = new HashSet<>(Arrays.asList(getPackageName(), "com.android.settings",
                 "com.android.phone", "com.google.android.dialer", "com.samsung.android.dialer", "com.android.contacts"));
         String dialer = getSystemService(TelecomManager.class).getDefaultDialerPackage();
         if (dialer != null) skip.add(dialer);
@@ -388,6 +453,11 @@ public class MainActivity extends Activity {
     private void setStrict(boolean on) {
         Prefs.setStrict(this, on);
         showProtection();
+    }
+
+    private void openSettingsFor3Minutes(Intent i) {
+        ScreenGuard.settingsOpenUntil = System.currentTimeMillis() + 3 * 60_000L;
+        open(i);
     }
 
     private void row(boolean on, int name) {
@@ -532,6 +602,7 @@ public class MainActivity extends Activity {
     private static int reasonText(RiskScorer.Reason r) {
         switch (r) {
             case FAKE: return R.string.r_fake;
+            case VPN: return R.string.r_vpn;
             case ADULT: return R.string.r_adult;
             case HIDDEN: return R.string.r_hidden;
             case OVERLAY: return R.string.r_overlay;

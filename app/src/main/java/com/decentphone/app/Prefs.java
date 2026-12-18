@@ -66,6 +66,56 @@ final class Prefs {
 
     static void setGuardSeen(Context c, boolean seen) { p(c).edit().putBoolean("guard_seen", seen).apply(); }
 
+    static long lastUpdateCheck(Context c) { return p(c).getLong("update_at", 0); }
+
+    static void setLastUpdateCheck(Context c, long t) { p(c).edit().putLong("update_at", t).apply(); }
+
+    static String latest(Context c) { return p(c).getString("latest", null); }
+
+    static void setLatest(Context c, String v) { p(c).edit().putString("latest", v).apply(); }
+
+    /** Minutes a day for video apps; 0 means no limit. */
+    static int dailyLimit(Context c) { return p(c).getInt("limit", 0); }
+
+    static void setDailyLimit(Context c, int minutes) { p(c).edit().putInt("limit", minutes).apply(); }
+
+    static boolean bedtime(Context c) { return p(c).getBoolean("bedtime", false); }
+
+    static void setBedtime(Context c, boolean on) { p(c).edit().putBoolean("bedtime", on).apply(); }
+
+    static int today() {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        return k.get(java.util.Calendar.YEAR) * 1000 + k.get(java.util.Calendar.DAY_OF_YEAR);
+    }
+
+    static long usedToday(Context c) {
+        return p(c).getInt("used_day", 0) == today() ? p(c).getLong("used_ms", 0) : 0;
+    }
+
+    static void setUsedToday(Context c, long ms) {
+        p(c).edit().putInt("used_day", today()).putLong("used_ms", ms).apply();
+    }
+
+    private static int week() {
+        java.util.Calendar k = java.util.Calendar.getInstance();
+        return k.get(java.util.Calendar.YEAR) * 100 + k.get(java.util.Calendar.WEEK_OF_YEAR);
+    }
+
+    /** Counts for "This week": what = "covered" or "sites". */
+    static int weekCount(Context c, String what) {
+        return p(c).getInt("week", 0) == week() ? p(c).getInt(what, 0) : 0;
+    }
+
+    static synchronized void countUp(Context c, String what) {
+        SharedPreferences.Editor e = p(c).edit();
+        if (p(c).getInt("week", 0) != week()) e.putInt("week", week()).putInt("covered", 0).putInt("sites", 0);
+        e.putInt(what, weekCount(c, what) + 1).apply();
+    }
+
+    static long lastWeeklyScan(Context c) { return p(c).getLong("weekly_scan", 0); }
+
+    static void setLastWeeklyScan(Context c, long t) { p(c).edit().putLong("weekly_scan", t).apply(); }
+
     static boolean hasPin(Context c) { return p(c).contains("pin"); }
 
     static void setPin(Context c, String pin) {

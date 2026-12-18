@@ -126,6 +126,8 @@ public class FilterVpn extends VpnService {
         long now = SystemClock.elapsedRealtime();
         if (now < nextGuardCheck) return;
         nextGuardCheck = now + 10_000;
+        Updates.checkIfDue(this);
+        weeklyScan();
         if (ScreenGuard.instance != null || !Prefs.wanted(this) || !Prefs.guardSeen(this)) {
             if (guardGoneSince > 0) getSystemService(NotificationManager.class).cancel(2);
             guardGoneSince = 0;
@@ -137,7 +139,67 @@ public class FilterVpn extends VpnService {
         }
     }
 
+    private volatile boolean scanning;
+
+    private void weeklyScan() {
+        if (scanning || System.currentTimeMillis() - Prefs.lastWeeklyScan(this) < 7 * 86_400_000L) return;
+        scanning = true;
+        new Thread(() -> {
+            try {
+                Scanner.Report r = new Scanner(this).scan();
+                Prefs.setLastWeeklyScan(this, System.currentTimeMillis());
+                if (r.red > 0) tell(this, 3, Prefs.localised(this).getString(R.string.weekly_found, r.red),
+                        Prefs.localised(this).getString(R.string.weekly_found_body));
+            } catch (RuntimeException e) {
+                Log.w(TAG, "weekly scan failed", e);
+            } finally {
+                scanning = false;
+            }
+        }, "weekly-scan").start();
+    }
+
+    /** A newly installed app is checked at once. A suspicious one is locked until a parent decides. */
+    private final android.content.BroadcastReceiver installs = new android.content.BroadcastReceiver() {
+        @Override
+        public void onReceive(Context c, Intent i) {
+            if (i.getBooleanExtra(Intent.EXTRA_REPLACING, false) || i.getData() == null) return;
+            String pkg = i.getData().getSchemeSpecificPart();
+            new Thread(() -> checkNewApp(pkg), "new-app").start();
+        }
+    };
+
+    void checkNewApp(String pkg) {
+        Scanner.Item item = new Scanner(this).checkOne(pkg);
+        if (item == null || item.result.level == RiskScorer.Level.GREEN || !Prefs.wanted(this)) return;
+        Context words = Prefs.localised(this);
+        if (item.result.level == RiskScorer.Level.RED) {
+            java.util.Set<String> locked = Prefs.locked(this);
+            locked.add(pkg);
+            Prefs.setLocked(this, locked);
+            ScreenGuard g = ScreenGuard.instance;
+            if (g != null) g.applyLocks();
+            tell(this, 4, words.getString(R.string.new_app_held, item.label), words.getString(R.string.new_app_held_body));
+        } else {
+            tell(this, 4, words.getString(R.string.new_app_check, item.label), words.getString(R.string.new_app_check_body));
+        }
+    }
+
+    @Override
+    public void onCreate() {
+        super.onCreate();
+        Updates.loadSaved(this);
+        android.content.IntentFilter f = new android.content.IntentFilter(Intent.ACTION_PACKAGE_ADDED);
+        f.addDataScheme("package");
+        if (Build.VERSION.SDK_INT >= 33) registerReceiver(installs, f, Context.RECEIVER_EXPORTED);
+        else registerReceiver(installs, f);
+    }
+
     static void warn(Context c, int text) {
+        Context words = Prefs.localised(c);
+        tell(c, 2, words.getString(R.string.warn_title), words.getString(text));
+    }
+
+    static void tell(Context c, int id, String title, String body) {
         NotificationManager nm = (NotificationManager) c.getSystemService(NOTIFICATION_SERVICE);
         Context words = Prefs.localised(c);
         Notification.Builder b;
@@ -148,9 +210,9 @@ public class FilterVpn extends VpnService {
         } else {
             b = new Notification.Builder(c).setPriority(Notification.PRIORITY_HIGH);
         }
-        nm.notify(2, b.setSmallIcon(R.drawable.ic_shield).setContentTitle(words.getString(R.string.warn_title))
-                .setContentText(words.getString(text))
-                .setStyle(new Notification.BigTextStyle().bigText(words.getString(text)))
+        nm.notify(id, b.setSmallIcon(R.drawable.ic_shield).setContentTitle(title)
+                .setContentText(body)
+                .setStyle(new Notification.BigTextStyle().bigText(body))
                 .setContentIntent(PendingIntent.getActivity(c, 0, new Intent(c, MainActivity.class),
                         PendingIntent.FLAG_IMMUTABLE))
                 .setAutoCancel(true).build());
@@ -159,6 +221,7 @@ public class FilterVpn extends VpnService {
     private void answer(Dns.Query q, FileOutputStream out) {
         byte[] safe;
         if (Domains.blocked(q.host)) {
+            if (q.type == Dns.TYPE_A) Prefs.countUp(this, "sites");
             send(q, Dns.notFound(q), out);
         } else if ((safe = Domains.safeAddress(q.host)) != null) {
             send(q, q.type == Dns.TYPE_A ? Dns.address(q, safe) : Dns.empty(q), out);
@@ -218,6 +281,7 @@ public class FilterVpn extends VpnService {
 
     @Override
     public void onDestroy() {
+        try { unregisterReceiver(installs); } catch (IllegalArgumentException ignored) { }
         if (tunnel != null) shutDown();
         super.onDestroy();
     }

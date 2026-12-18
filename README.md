@@ -15,6 +15,10 @@ A free Android app for families in Pakistan. It finds the apps that fill a phone
 - Bad words are matched in English, Roman Urdu / Hindi, Urdu and Hindi, including tricks such as "s3x". Swear words can be allowed.
 - *Lock whole apps* such as TikTok, for small children.
 - *Keep protection on:* guides the user through each phone brand's battery settings, and warns if blocking stops.
+- *Uninstall protection:* the phone's own screens for removing or switching off Decent Phone are covered. The PIN opens them for 5 minutes.
+- *Time limits:* minutes a day for video apps, and a night lock from 10 pm to 6 am.
+- *New apps* are checked when installed. Suspicious ones are locked until a parent decides. A full scan also runs every week.
+- *This week:* how many videos, pictures and websites were blocked. Nothing is saved except the counts.
 - *Optional:* cover cleavage and revealing clothes too. This also covers bikinis and some tight clothes.
 - A PIN is needed to turn protection off inside the app.
 
@@ -31,6 +35,16 @@ A free Android app for families in Pakistan. It finds the apps that fill a phone
 - Pictures, screen text and the app list stay on the phone. Nothing is saved or uploaded.
 - Only the apps listed in `res/xml/screen_guard.xml` are looked at. WhatsApp, messages and bank apps are not on the list.
 - With website blocking on, website names (not pages or messages) go to Cloudflare's family DNS, 1.1.1.3.
+
+## Updates and the website list
+
+Twice a day the app asks GitHub whether a newer version exists and downloads `blocklist.txt` from this repository. Add a website to that file and every phone blocks it within a day.
+
+Raising `versionName` in `app/build.gradle` on `main` publishes a new release automatically.
+
+## Permanent signing key
+
+Add two repository secrets (Settings > Secrets and variables > Actions): `KEYSTORE_BASE64` (the `.jks` file, base64) and `KEYSTORE_PASSWORD`. Releases are then signed with that key, so updates install over the old version. Keep a backup of the key; without it, no update can replace the installed app.
 
 ## Get the test app
 

@@ -38,6 +38,42 @@ public class BlockingTest {
         }
     }
 
+    @Test public void downloadedList() {
+        java.util.Set<String> s = Updates.parse("# note\nBadSite.COM\n0.0.0.0 tracker.example.net\nnot a site\n\nx.y");
+        assertTrue(s.contains("badsite.com"));
+        assertTrue(s.contains("tracker.example.net"));
+        assertEquals(2, s.size());
+        Domains.extra = s;
+        assertTrue(Domains.blocked("www.badsite.com"));
+        assertFalse(Domains.blocked("goodsite.com"));
+        Domains.extra = new java.util.HashSet<>();
+    }
+
+    @Test public void versions() {
+        assertTrue(Updates.newer("0.5", "0.4"));
+        assertTrue(Updates.newer("0.10", "0.9"));
+        assertTrue(Updates.newer("1.0.1", "1.0"));
+        assertFalse(Updates.newer("0.4", "0.4"));
+        assertFalse(Updates.newer(null, "0.4"));
+    }
+
+    @Test public void privateDnsServicesBlocked() {
+        assertTrue(Domains.blocked("dns.google"));
+        assertTrue(Domains.blocked("mozilla.cloudflare-dns.com"));
+        assertFalse(Domains.blocked("www.cloudflare.com"));
+        assertFalse(Domains.blocked("www.google.com"));
+    }
+
+    @Test public void settingsScreens() {
+        String n = "Decent Phone";
+        assertTrue(Guarded.dangerous(java.util.Arrays.asList("App info", "Decent Phone", "Uninstall", "Force stop"), n));
+        assertTrue(Guarded.dangerous(java.util.Arrays.asList("Decent Phone", "Use Decent Phone"), n));
+        assertTrue(Guarded.dangerous(java.util.Arrays.asList("Do you want to uninstall this app?", "Decent Phone"), n));
+        assertFalse(Guarded.dangerous(java.util.Arrays.asList("Do you want to update this app?", "Decent Phone", "Update"), n));
+        assertFalse(Guarded.dangerous(java.util.Arrays.asList("App info", "TikTok", "Uninstall"), n));
+        assertFalse(Guarded.dangerous(java.util.Arrays.asList("Wi-Fi", "Bluetooth", "On"), n));
+    }
+
     @Test public void sites() {
         for (String bad : new String[]{"onlyfans.com", "www.OnlyFans.com", "api.tinder.com", "x.pornsite.net",
                 "anything.xxx", "pornhub.com."}) assertTrue(bad, Domains.blocked(bad));

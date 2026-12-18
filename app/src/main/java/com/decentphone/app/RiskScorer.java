@@ -14,7 +14,7 @@ final class RiskScorer {
     enum Level { GREEN, YELLOW, RED }
 
     enum Reason {
-        FAKE, ADULT, HIDDEN, OVERLAY, FULLSCREEN, CALL, ACCESSIBILITY, ADMIN, OUTSIDE, INSTALLER, BOOT
+        FAKE, ADULT, VPN, HIDDEN, OVERLAY, FULLSCREEN, CALL, ACCESSIBILITY, ADMIN, OUTSIDE, INSTALLER, BOOT
     }
 
     static final int RED_AT = 60;
@@ -75,6 +75,7 @@ final class RiskScorer {
 
         if (isFake(f)) { score += 60; why.add(Reason.FAKE); }
         if (isAdult(f)) { score += 60; why.add(Reason.ADULT); }
+        if (f.vpn) { score += 35; why.add(Reason.VPN); }
         if (!f.hasIcon) { score += f.fromStore ? 15 : 35; why.add(Reason.HIDDEN); }
         if (f.overlayAllowed) { score += 25; why.add(Reason.OVERLAY); }
         else if (f.overlayRequested) { score += 5; }

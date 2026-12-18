@@ -7,11 +7,27 @@ android {
         applicationId 'com.decentphone.app'
         minSdk 24
         targetSdk 35
-        versionCode 4
-        versionName '0.4'
+        versionCode 5
+        versionName '0.5'
         testInstrumentationRunner 'androidx.test.runner.AndroidJUnitRunner'
         // Real phones are ARM. The virtual test phone (-Pemulator) is x86_64.
         ndk { abiFilters(*(project.hasProperty('emulator') ? ['x86_64'] : ['arm64-v8a', 'armeabi-v7a'])) }
+    }
+    buildFeatures { buildConfig true }
+    signingConfigs {
+        // The permanent key comes from GitHub secrets (see README). Without it, builds use a test key.
+        release {
+            storeFile file(System.getenv('KEYSTORE_FILE') ?: 'missing.jks')
+            storePassword System.getenv('KEYSTORE_PASSWORD')
+            keyAlias 'decentphone'
+            keyPassword System.getenv('KEYSTORE_PASSWORD')
+        }
+    }
+    buildTypes {
+        release {
+            minifyEnabled false
+            signingConfig System.getenv('KEYSTORE_FILE') ? signingConfigs.release : signingConfigs.debug
+        }
     }
     compileOptions {
         sourceCompatibility JavaVersion.VERSION_17

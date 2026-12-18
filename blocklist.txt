@@ -1,0 +1,30 @@
+# Extra websites Decent Phone blocks. The app downloads this file twice a day.
+# One website per line. Its sub-sites are blocked too. Lines starting with # are notes.
+# Cloudflare's family filter already blocks most adult websites; add the ones it misses here.
+onlyfans.com
+fansly.com
+justfor.fans
+loyalfans.com
+admireme.vip
+fapello.com
+thothub.to
+coomer.su
+kemono.su
+leakedmodels.com
+camsoda.com
+xcams.com
+jerkmate.com
+dirtyroulette.com
+chatrandom.com
+shagle.com
+camzap.com
+emeraldchat.com
+monkey.app
+yubo.live
+skout.com
+tagged.com
+meetme.com
+lovoo.com
+zoosk.com
+waplog.com
+hotornot.com

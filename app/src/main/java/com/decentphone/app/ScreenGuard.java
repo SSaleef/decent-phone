@@ -59,11 +59,19 @@ public class ScreenGuard extends AccessibilityService {
     private boolean badWords;
     private boolean badPicture;
     private boolean lockedApp;
+    private int lockText = R.string.app_locked;
+    private String timedPkg;
+    private long timedAt;
+    private long usedMs = -1;
+    private long savedAt;
     private int cleanInARow;
 
     // Used on the main thread only.
     private View cover;
     private boolean coverIsLock;
+    private int coverText;
+    /** Set by the app after the PIN, or for a setup step: phone settings stay open until then. */
+    static volatile long settingsOpenUntil;
     private boolean muted;
 
     @Override
@@ -103,6 +111,9 @@ public class ScreenGuard extends AccessibilityService {
         if (info == null) return;
         Set<String> all = new HashSet<>(watched);
         all.addAll(locked); // Only to notice that a locked app opened; its screen is never read.
+        all.addAll(Guarded.SETTINGS);
+        all.addAll(Guarded.testSettings);
+        all.add("com.android.vending");
         info.packageNames = all.toArray(new String[0]);
         setServiceInfo(info);
         if (worker != null) wake();
@@ -123,14 +134,30 @@ public class ScreenGuard extends AccessibilityService {
             worker.postDelayed(this::tick, TICK_MS); // The finger is on our own lock screen.
             return;
         }
-        lockedApp = Prefs.wanted(this) && locked.contains(pkg);
-        if (lockedApp) {
+        boolean wanted = Prefs.wanted(this);
+        lockedApp = false;
+        if (wanted && locked.contains(pkg)) {
+            lockedApp = true;
+            lockText = R.string.app_locked;
+        } else if (wanted && Guarded.isSettings(pkg)) {
+            lockedApp = System.currentTimeMillis() > settingsOpenUntil
+                    && Guarded.dangerous(texts(root), getString(R.string.app_name));
+            lockText = R.string.settings_locked;
+        } else if (wanted && Guarded.isVideo(pkg)) {
+            int stop = timeLock(pkg);
+            if (stop != 0) {
+                lockedApp = true;
+                lockText = stop;
+            }
+        }
+        if (!Guarded.isVideo(pkg)) timedPkg = null;
+        if (lockedApp || wanted && Guarded.isSettings(pkg)) {
             badWords = badPicture = false;
             refresh();
             worker.postDelayed(this::tick, TICK_MS);
             return;
         }
-        if (!Prefs.wanted(this) || !watched.contains(pkg)) {
+        if (!wanted || !watched.contains(pkg) && !pkg.equals("com.android.vending")) {
             ticking = false; // The next event from a watched app starts it again.
             badWords = badPicture = false;
             refresh();
@@ -144,6 +171,48 @@ public class ScreenGuard extends AccessibilityService {
             if ((!screenshotPending || stuck) && (!badWords || canSeeUnderCover())) takePicture(root.getWindowId());
         }
         worker.postDelayed(this::tick, TICK_MS);
+    }
+
+    /** Adds up time in video apps; returns the message to show if time is over, else 0. */
+    private int timeLock(String pkg) {
+        java.util.Calendar now = java.util.Calendar.getInstance();
+        int hour = now.get(java.util.Calendar.HOUR_OF_DAY);
+        if (Prefs.bedtime(this) && (hour >= 22 || hour < 6)) return R.string.bedtime_lock;
+        int limit = Prefs.dailyLimit(this);
+        if (usedMs < 0 || savedAt > 0 && Prefs.today() != dayOfSave) usedMs = Prefs.usedToday(this);
+        long t = SystemClock.elapsedRealtime();
+        if (pkg.equals(timedPkg) && t - timedAt < 3000) usedMs += t - timedAt;
+        timedPkg = pkg;
+        timedAt = t;
+        if (t - savedAt > 10_000) {
+            Prefs.setUsedToday(this, usedMs);
+            savedAt = t;
+            dayOfSave = Prefs.today();
+        }
+        return limit > 0 && usedMs >= limit * 60_000L ? R.string.time_up : 0;
+    }
+
+    private int dayOfSave;
+
+    /** Resets the remembered time, for example after a parent changes the limit. */
+    void reloadTime() { if (worker != null) worker.post(() -> usedMs = -1); }
+
+    private java.util.List<String> texts(AccessibilityNodeInfo root) {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        if (root == null) return out;
+        ArrayDeque<AccessibilityNodeInfo> todo = new ArrayDeque<>();
+        todo.add(root);
+        for (int seen = 0; !todo.isEmpty() && seen < MAX_NODES; seen++) {
+            AccessibilityNodeInfo n = todo.poll();
+            if (!n.isVisibleToUser()) continue;
+            if (n.getText() != null) out.add(n.getText().toString());
+            if (n.getContentDescription() != null) out.add(n.getContentDescription().toString());
+            for (int i = 0; i < n.getChildCount(); i++) {
+                AccessibilityNodeInfo child = n.getChild(i);
+                if (child != null) todo.add(child);
+            }
+        }
+        return out;
     }
 
     private static boolean canSeeUnderCover() { return Build.VERSION.SDK_INT >= 34; }
@@ -213,17 +282,18 @@ public class ScreenGuard extends AccessibilityService {
 
     private void refresh() {
         boolean lock = lockedApp, hide = badWords || badPicture || lock;
+        int text = lock ? lockText : R.string.covered;
         main.post(() -> {
-            if (cover != null && coverIsLock != lock) removeCover();
-            if (hide) showCover(lock); else removeCover();
+            if (cover != null && (coverIsLock != lock || coverText != text)) removeCover();
+            if (hide) showCover(lock, text); else removeCover();
         });
     }
 
-    private void showCover(boolean lock) {
+    private void showCover(boolean lock, int text) {
         if (cover != null || instance == null) return;
         Context words = Prefs.localised(this);
         TextView t = new TextView(this);
-        t.setText(words.getString(lock ? R.string.app_locked : R.string.covered));
+        t.setText(words.getString(text));
         t.setTextSize(26);
         t.setGravity(Gravity.CENTER);
         t.setTextColor(Color.WHITE);
@@ -259,6 +329,8 @@ public class ScreenGuard extends AccessibilityService {
             getSystemService(WindowManager.class).addView(v, p);
             cover = v;
             coverIsLock = lock;
+            coverText = text;
+            if (!lock) Prefs.countUp(this, "covered");
             setMuted(true);
         } catch (RuntimeException e) {
             Log.e(TAG, "could not cover the screen", e);
